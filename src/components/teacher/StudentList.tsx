@@ -8,6 +8,7 @@ import type {
 } from '../../types/pedagogical';
 import { computePoints, formatDate, todayLocal } from '../../utils/progress';
 import type { TeacherData } from './TeacherArea';
+import { useCanEdit } from './access';
 import { Card, ErrorText, Field, errorMessage } from './ui';
 
 export const SCHOOL_YEARS: SchoolYear[] = ['1.º ano', '2.º ano', '3.º ano', '4.º ano'];
@@ -23,17 +24,20 @@ export const StudentList: React.FC<StudentListProps> = ({
   onOpen,
   onCreated,
 }) => {
-  const [showForm, setShowForm] = useState(data.students.length === 0);
+  const canEdit = useCanEdit();
+  const [showForm, setShowForm] = useState(canEdit && data.students.length === 0);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-ink-soft">
           {data.students.length === 0
-            ? 'Ainda não há alunos. Crie o primeiro perfil.'
+            ? canEdit
+              ? 'Ainda não há alunos. Crie o primeiro perfil.'
+              : 'Ainda não há alunos.'
             : `${data.students.length} aluno(s). Abra um aluno para ver a ficha, o plano, os sumários e o progresso.`}
         </p>
-        {!showForm && (
+        {canEdit && !showForm && (
           <button type="button" className="btn btn-pen btn-sm" onClick={() => setShowForm(true)}>
             <UserPlus className="w-4 h-4" />
             Novo aluno

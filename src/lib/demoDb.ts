@@ -11,6 +11,7 @@ import type {
   IndividualPlan,
   InitialAssessment,
   PedagogicalActivity,
+  Professor,
   SessionRecord,
   StudentProfile,
 } from '../types/pedagogical';
@@ -23,8 +24,11 @@ import {
 
 export { TEACHER_EMAIL_DOMAIN, bundledActivities, defaultPlan, usernameToEmail };
 
-export const DEMO_USERNAME = 'professora';
-export const DEMO_PASSWORD = 'demo';
+/** The demo's professors (the same people as supabase/seed.sql). */
+export const DEMO_ACCOUNTS: (Professor & { password: string })[] = [
+  { id: 'dulce', username: 'dulce', password: 'demo', displayName: 'Dulce', role: 'teacher' },
+  { id: 'convidado', username: 'convidado', password: 'convidado', displayName: 'Convidado', role: 'auditor' },
+];
 
 const STORE_KEY = 'leb_demo_db_v1';
 const SESSION_KEY = 'leb_demo_session_v1';
@@ -104,7 +108,17 @@ function persist(store: Store) {
   }
 }
 
+/** A teacher-area change: like the database rules, only the teacher role. */
 async function update(fn: (s: Store) => void) {
+  const id = currentUserId();
+  if (DEMO_ACCOUNTS.find((a) => a.id === id)?.role !== 'teacher') {
+    throw new Error('Sem permissão para alterar (conta só de consulta).');
+  }
+  await publicUpdate(fn);
+}
+
+/** A change the public page makes (results, glossary): anyone may. */
+async function publicUpdate(fn: (s: Store) => void) {
   const s = await db();
   fn(s);
   persist(s);
@@ -126,19 +140,24 @@ export function resetDemo() {
 
 const listeners = new Set<(s: Session | null) => void>();
 
-const fakeSession = (email: string) =>
-  ({ user: { email } }) as unknown as Session;
+const fakeSession = (id: string) =>
+  ({ user: { id, email: usernameToEmail(id) } }) as unknown as Session;
+
+function currentUserId(): string | null {
+  try {
+    return localStorage.getItem(SESSION_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export async function signIn(username: string, password: string) {
-  if (
-    username.trim().toLowerCase() !== DEMO_USERNAME ||
-    password !== DEMO_PASSWORD
-  ) {
-    throw new Error('Invalid login credentials');
-  }
-  const email = usernameToEmail(username);
-  localStorage.setItem(SESSION_KEY, email);
-  listeners.forEach((cb) => cb(fakeSession(email)));
+  const account = DEMO_ACCOUNTS.find(
+    (a) => a.username === username.trim().toLowerCase() && a.password === password
+  );
+  if (!account) throw new Error('Invalid login credentials');
+  localStorage.setItem(SESSION_KEY, account.id);
+  listeners.forEach((cb) => cb(fakeSession(account.id)));
 }
 
 export async function signOut() {
@@ -147,8 +166,15 @@ export async function signOut() {
 }
 
 export async function getSession(): Promise<Session | null> {
-  const email = localStorage.getItem(SESSION_KEY);
-  return email ? fakeSession(email) : null;
+  const id = currentUserId();
+  return id && DEMO_ACCOUNTS.some((a) => a.id === id) ? fakeSession(id) : null;
+}
+
+export async function getProfessor(userId: string): Promise<Professor | null> {
+  const account = DEMO_ACCOUNTS.find((a) => a.id === userId);
+  if (!account) return null;
+  const { password: _password, ...professor } = account;
+  return professor;
 }
 
 export function onAuthChange(cb: (session: Session | null) => void) {
@@ -333,7 +359,7 @@ export async function addResult(
   r: Omit<ActivityResult, 'id' | 'date'>
 ): Promise<ActivityResult> {
   const saved: ActivityResult = { ...r, id: uuid(), date: now() };
-  await update((d) => {
+  await publicUpdate((d) => {
     d.results.push(saved);
   });
   return clone(saved);
@@ -363,7 +389,7 @@ export async function addGlossaryEntry(
     id: uuid(),
     dateAdded: now().slice(0, 10),
   };
-  await update((d) => {
+  await publicUpdate((d) => {
     d.glossary.push(saved);
   });
   return clone(saved);

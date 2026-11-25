@@ -7,6 +7,7 @@ import type {
   StudentProfile,
 } from '../../types/pedagogical';
 import { SCHOOL_YEARS } from './StudentList';
+import { EditOnly, ReadOnlyFields } from './access';
 import { Card, ErrorText, Field, errorMessage, useSaver } from './ui';
 
 interface ProfileTabProps {
@@ -44,6 +45,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         subtitle="O nome e o ano aparecem na página inicial, onde o aluno escolhe o seu perfil."
       >
         <form onSubmit={save} className="space-y-4">
+          <ReadOnlyFields>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Field label="Nome">
               <input
@@ -109,16 +111,21 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               onChange={(e) => set('observations', e.target.value)}
             />
           </Field>
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" className="btn btn-pen btn-sm" disabled={saver.saving}>
-              Guardar ficha
-            </button>
-            {saver.status}
-          </div>
+          </ReadOnlyFields>
+          <EditOnly>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="submit" className="btn btn-pen btn-sm" disabled={saver.saving}>
+                Guardar ficha
+              </button>
+              {saver.status}
+            </div>
+          </EditOnly>
         </form>
       </Card>
 
-      <DangerZone student={student} resultsCount={resultsCount} onReset={onSaved} onDeleted={onDeleted} />
+      <EditOnly>
+        <DangerZone student={student} resultsCount={resultsCount} onReset={onSaved} onDeleted={onDeleted} />
+      </EditOnly>
     </div>
   );
 };

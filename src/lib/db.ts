@@ -8,7 +8,7 @@ import * as remote from './supabaseDb';
 import { isSupabaseConfigured } from './supabase';
 
 export const isDemoMode = !isSupabaseConfigured;
-export { DEMO_PASSWORD, DEMO_USERNAME, resetDemo } from './demoDb';
+export { DEMO_ACCOUNTS, resetDemo } from './demoDb';
 
 // Typed as the Supabase module, so the demo must offer exactly the same API.
 const impl: typeof remote = isSupabaseConfigured ? remote : demo;
@@ -20,6 +20,7 @@ export const {
   signOut,
   getSession,
   onAuthChange,
+  getProfessor,
   listStudents,
   createStudent,
   updateStudent,

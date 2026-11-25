@@ -10,6 +10,7 @@ import type {
   StudentProfile,
 } from '../../types/pedagogical';
 import { monthName } from '../../utils/months';
+import { EditOnly, ReadOnlyFields } from './access';
 import { Card, Field, IconButton, LinesEditor, useSaver } from './ui';
 
 export const LEVEL_NAMES: Record<DifficultyLevel, string> = {
@@ -110,6 +111,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
         percurso”.
       </p>
 
+      <ReadOnlyFields>
       <Card title="Prioridades e nível">
         <fieldset className="space-y-2">
           <legend className="field-label">Competências prioritárias</legend>
@@ -302,10 +304,13 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           />
         </Field>
       </Card>
+      </ReadOnlyFields>
 
-      <div className="sticky bottom-0 z-10 bg-paper/95 border-t-[1.6px] border-ink py-3">
-        {saveBar}
-      </div>
+      <EditOnly>
+        <div className="sticky bottom-0 z-10 bg-paper/95 border-t-[1.6px] border-ink py-3">
+          {saveBar}
+        </div>
+      </EditOnly>
     </div>
   );
 };

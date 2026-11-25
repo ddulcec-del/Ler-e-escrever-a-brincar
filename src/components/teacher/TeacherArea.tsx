@@ -6,8 +6,10 @@ import type {
   ActivityResult,
   IndividualPlan,
   PedagogicalActivity,
+  Professor,
   StudentProfile,
 } from '../../types/pedagogical';
+import { ProfessorProvider } from './access';
 import { ExerciseList } from './ExerciseList';
 import { StudentDetail } from './StudentDetail';
 import { StudentList } from './StudentList';
@@ -39,13 +41,49 @@ export const TeacherArea: React.FC<TeacherAreaProps> = (props) => {
 
   if (session === undefined) return <Loading />;
   if (!session) return <TeacherLogin />;
-  return <TeacherWorkspace {...props} email={session.user.email ?? ''} />;
+  return <ProfessorGate key={session.user.id} {...props} userId={session.user.id} />;
 };
 
-const TeacherWorkspace: React.FC<TeacherAreaProps & { email: string }> = ({
+/** Only accounts in the professors table get in. */
+const ProfessorGate: React.FC<TeacherAreaProps & { userId: string }> = ({
+  userId,
+  ...props
+}) => {
+  const [professor, setProfessor] = useState<Professor | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    db.getProfessor(userId)
+      .then(setProfessor)
+      .catch((e) => setError(`Não foi possível verificar o acesso: ${errorMessage(e)}`));
+  }, [userId]);
+
+  if (error || professor === null) {
+    return (
+      <div className="max-w-md space-y-4">
+        <h1 className="text-3xl font-extrabold text-ink">Área da Professora</h1>
+        <ErrorText
+          error={error ?? 'Esta conta não tem acesso à Área da Professora.'}
+        />
+        <button type="button" onClick={() => db.signOut()} className="btn btn-paper btn-sm">
+          <LogOut className="w-4 h-4" />
+          Sair
+        </button>
+      </div>
+    );
+  }
+  if (professor === undefined) return <Loading />;
+  return (
+    <ProfessorProvider value={professor}>
+      <TeacherWorkspace {...props} professor={professor} />
+    </ProfessorProvider>
+  );
+};
+
+const TeacherWorkspace: React.FC<TeacherAreaProps & { professor: Professor }> = ({
   audioEnabled,
   highlightKeywords,
-  email,
+  professor,
 }) => {
   const [section, setSection] = useState<Section>('alunos');
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
@@ -71,16 +109,17 @@ const TeacherWorkspace: React.FC<TeacherAreaProps & { email: string }> = ({
     reload();
   }, [reload]);
 
-  const username = email.endsWith(`@${db.TEACHER_EMAIL_DOMAIN}`)
-    ? email.split('@')[0]
-    : email;
+  const readOnly = professor.role !== 'teacher';
   const selectedStudent = data?.students.find((s) => s.id === selectedStudentId);
 
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="label-print">Área da Professora · {username}</div>
+          <div className="label-print">
+            Área da Professora · {professor.displayName}
+            {readOnly && ' · só consulta'}
+          </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-ink mt-1">
             {section === 'alunos' ? 'Alunos' : 'Exercícios'}
           </h1>
@@ -103,6 +142,13 @@ const TeacherWorkspace: React.FC<TeacherAreaProps & { email: string }> = ({
           setSelectedStudentId(null);
         }}
       />
+
+      {readOnly && (
+        <p className="no-print border-l-4 border-pencil bg-pencil/15 px-4 py-2.5 text-sm">
+          <strong>Modo de consulta.</strong> Esta conta pode ver todos os
+          registos, mas não pode criar, alterar nem apagar nada.
+        </p>
+      )}
 
       <ErrorText error={error} />
       {!data ? (

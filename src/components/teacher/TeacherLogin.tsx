@@ -53,10 +53,17 @@ export const TeacherLogin: React.FC = () => {
           />
         </Field>
         {db.isDemoMode && (
-          <p className="text-sm text-ink-soft">
-            Modo de demonstração: utilizador <code>{db.DEMO_USERNAME}</code>,
-            palavra-passe <code>{db.DEMO_PASSWORD}</code>.
-          </p>
+          <div className="text-sm text-ink-soft space-y-1">
+            <p>Modo de demonstração:</p>
+            <ul className="list-disc pl-5">
+              {db.DEMO_ACCOUNTS.map((a) => (
+                <li key={a.id}>
+                  <code>{a.username}</code> / <code>{a.password}</code> —{' '}
+                  {a.role === 'teacher' ? 'professora (pode alterar)' : 'auditoria (só consulta)'}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <ErrorText error={error} />
         <button type="submit" className="btn btn-pen" disabled={busy}>

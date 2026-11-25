@@ -15,7 +15,9 @@ Paço de Arcos.
 - Pontos, medalhas e glossário pessoal; leitura em voz alta (PT-PT)
 - Barra de acessibilidade: tipo de letra (incl. OpenDyslexic), tamanho, espaçamento, modo escuro
 
-**Área da Professora** (com login)
+**Área da Professora** (com login; cada professor tem a sua conta)
+- Papel *teacher* (a professora titular): pode fazer tudo
+- Papel *auditor* (ex.: a conta `convidado`): vê tudo, mas não cria, altera nem apaga nada
 - **Alunos**: criar, editar e apagar; para cada aluno:
   - *Ficha*, *Avaliação inicial*, *Plano* (competências, nível e atividades que o aluno vê),
     *Sumários* das aulas (com as atividades feitas na plataforma nesse dia) e
@@ -46,8 +48,30 @@ o aluno escolhido nesse dispositivo.
    - `.env.local` (copiar de [`.env.example`](.env.example)), para desenvolvimento;
    - **GitHub → Settings → Secrets and variables → Actions**: criar os secrets
      `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_KEY`, para o site publicado.
-5. Abrir o site → **Área da Professora** → entrar → **Exercícios** →
+5. Só entram na Área da Professora as contas da tabela `professors` (ver abaixo).
+   As contas que já existiam quando a tabela foi criada passaram a *teacher*.
+6. Abrir o site → **Área da Professora** → entrar → **Exercícios** →
    **Importar exercícios originais** (49 exercícios). Depois, criar os alunos.
+
+## Professores
+
+Cada conta do Supabase Auth que deve entrar na Área da Professora tem uma
+linha na tabela `professors`, com o papel `teacher` (pode alterar tudo) ou
+`auditor` (só consulta). As regras da base de dados aplicam estes papéis.
+
+Para acrescentar uma conta (por exemplo, a de auditoria `convidado`):
+
+1. **Authentication → Users → Add user → Create new user**: e-mail
+   `convidado@example.com`, uma palavra-passe, **Auto Confirm User**.
+2. **SQL Editor**:
+   ```sql
+   insert into public.professors (id, username, display_name, role)
+   select id, 'convidado', 'Convidado', 'auditor'
+   from auth.users where email = 'convidado@example.com';
+   ```
+
+Para retirar o acesso: `delete from public.professors where username = 'convidado';`
+(ou apagar a conta em *Authentication → Users*).
 
 ## Estrutura
 
@@ -62,6 +86,7 @@ src/
   lib/                    ligação ao Supabase e todas as leituras/escritas (db.ts)
   types/pedagogical.ts    tipos partilhados
 supabase/migrations/      tabelas e regras de acesso (supabase db push)
+supabase/seed.sql         contas de teste da base de dados local (dulce, convidado)
 docs/                     especificação original do projeto
 ```
 
@@ -77,6 +102,26 @@ npm run dev      # http://localhost:3000
 npm run lint     # verificação de tipos
 npm run build    # gera o site pronto na pasta out/
 npm run preview  # serve a pasta out/ em http://localhost:3000
+```
+
+### Testar com uma base de dados local
+
+Com o [Docker](https://www.docker.com/products/docker-desktop/) instalado e aberto:
+
+```bash
+supabase start          # cria a base de dados local, com as migrations e o seed.sql
+supabase status         # mostra o API URL e a chave "publishable"/"anon"
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_KEY=<chave> npm run dev
+```
+
+Contas de teste: `dulce` / `dulce123` (professora) e `convidado` / `convidado`
+(só consulta). `supabase db reset` recomeça do zero; `supabase stop` desliga.
+
+Sem Supabase o site corre em modo de demonstração, com os dados só no
+navegador (`dulce` / `demo` e `convidado` / `convidado`):
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_KEY= npm run dev
 ```
 
 ## Publicação

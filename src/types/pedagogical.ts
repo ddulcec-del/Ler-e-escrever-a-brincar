@@ -131,6 +131,17 @@ export interface SessionRecord {
 }
 
 /** The teacher's own text for the end-of-year report. */
+/** teacher: can change everything; auditor: sees the teacher area, read-only. */
+export type ProfessorRole = 'teacher' | 'auditor';
+
+/** Someone allowed into the teacher area (the "professors" table). */
+export interface Professor {
+  id: string;
+  username: string;
+  displayName: string;
+  role: ProfessorRole;
+}
+
 export interface FinalReport {
   studentId: string;
   strategies: string;

@@ -22,6 +22,7 @@ import {
 } from '../../utils/progress';
 import { LEVEL_NAMES } from './PlanTab';
 import type { StudentRecords } from './StudentDetail';
+import { EditOnly, ReadOnlyFields } from './access';
 import { Card, ErrorText, Field, errorMessage, useSaver } from './ui';
 
 interface ProgressReportTabProps {
@@ -181,13 +182,15 @@ export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
                     <div className="text-sm text-ink-soft">{g.meaning}</div>
                     {g.example && <div className="text-sm italic text-ink-soft">“{g.example}”</div>}
                   </div>
-                  <button
-                    type="button"
-                    className="text-xs font-bold text-mark underline underline-offset-4"
-                    onClick={() => removeWord(g.id, g.word)}
-                  >
-                    Apagar
-                  </button>
+                  <EditOnly>
+                    <button
+                      type="button"
+                      className="text-xs font-bold text-mark underline underline-offset-4"
+                      onClick={() => removeWord(g.id, g.word)}
+                    >
+                      Apagar
+                    </button>
+                  </EditOnly>
                 </li>
               ))}
             </ul>
@@ -205,6 +208,7 @@ export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
             </button>
           }
         >
+          <ReadOnlyFields>
           <Field label="Estratégias eficazes">
             <textarea
               className="field"
@@ -221,10 +225,13 @@ export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
               onChange={(e) => setReport((r) => ({ ...r, continuity: e.target.value }))}
             />
           </Field>
+          </ReadOnlyFields>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className="btn btn-pen btn-sm" onClick={saveReport} disabled={saver.saving}>
-              Guardar relatório
-            </button>
+            <EditOnly>
+              <button type="button" className="btn btn-pen btn-sm" onClick={saveReport} disabled={saver.saving}>
+                Guardar relatório
+              </button>
+            </EditOnly>
             {saver.status ??
               (records.report?.updatedAt && (
                 <span className="text-sm text-ink-soft">

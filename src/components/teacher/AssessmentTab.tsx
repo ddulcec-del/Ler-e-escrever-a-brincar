@@ -9,6 +9,7 @@ import type {
   StudentProfile,
 } from '../../types/pedagogical';
 import { todayLocal } from '../../utils/progress';
+import { EditOnly, ReadOnlyFields } from './access';
 import { Card, Field, useSaver } from './ui';
 
 export const RATINGS: AssessmentRating[] = [
@@ -77,6 +78,7 @@ export const AssessmentTab: React.FC<AssessmentTabProps> = ({
         title="Avaliação inicial"
         subtitle="Ponto de partida de cada competência. Serve para definir as prioridades do plano e é comparada com o progresso no relatório."
       >
+        <ReadOnlyFields>
         <Field label="Data da avaliação" className="max-w-56">
           <input
             className="field"
@@ -131,12 +133,15 @@ export const AssessmentTab: React.FC<AssessmentTabProps> = ({
           />
         </Field>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn btn-pen btn-sm" disabled={saver.saving}>
-            Guardar avaliação
-          </button>
-          {saver.status}
-        </div>
+        </ReadOnlyFields>
+        <EditOnly>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" className="btn btn-pen btn-sm" disabled={saver.saving}>
+              Guardar avaliação
+            </button>
+            {saver.status}
+          </div>
+        </EditOnly>
       </Card>
 
       {emergent.length > 0 && (
@@ -153,15 +158,17 @@ export const AssessmentTab: React.FC<AssessmentTabProps> = ({
                 </strong>
                 .
               </p>
-              <button
-                type="button"
-                className="btn btn-pencil btn-sm"
-                onClick={addEmergentToPlan}
-                disabled={planSaver.saving}
-              >
-                Tornar prioritárias
-              </button>
-              {planSaver.status}
+              <EditOnly>
+                <button
+                  type="button"
+                  className="btn btn-pencil btn-sm"
+                  onClick={addEmergentToPlan}
+                  disabled={planSaver.saving}
+                >
+                  Tornar prioritárias
+                </button>
+                {planSaver.status}
+              </EditOnly>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3">

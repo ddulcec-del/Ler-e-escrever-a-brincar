@@ -13,6 +13,7 @@ import type {
   SupportLevel,
 } from '../../types/pedagogical';
 import { formatDate, localDay, todayLocal } from '../../utils/progress';
+import { EditOnly } from './access';
 import { Card, ErrorText, Field, IconButton, errorMessage, useSaver } from './ui';
 
 export const SUPPORT_LEVELS: SupportLevel[] = [
@@ -118,10 +119,12 @@ export const SessionsTab: React.FC<SessionsTabProps> = ({
             Registe o sumário de cada aula. As atividades feitas na plataforma
             nesse dia são acrescentadas automaticamente.
           </p>
-          <button type="button" className="btn btn-pen btn-sm" onClick={startNew}>
-            <Plus className="w-4 h-4" />
-            Novo sumário
-          </button>
+          <EditOnly>
+            <button type="button" className="btn btn-pen btn-sm" onClick={startNew}>
+              <Plus className="w-4 h-4" />
+              Novo sumário
+            </button>
+          </EditOnly>
         </div>
       )}
 
@@ -144,6 +147,7 @@ export const SessionsTab: React.FC<SessionsTabProps> = ({
                     {s.supportLevel} · Autonomia {s.autonomyDegree.toLowerCase()}
                   </span>
                 </div>
+                <EditOnly>
                 <div className="no-print flex gap-2">
                   <button
                     type="button"
@@ -160,6 +164,7 @@ export const SessionsTab: React.FC<SessionsTabProps> = ({
                     Apagar
                   </button>
                 </div>
+                </EditOnly>
               </div>
               {s.summary && <p className="text-ink whitespace-pre-line">{s.summary}</p>}
               {(s.activityIds.length > 0 || s.otherActivities) && (

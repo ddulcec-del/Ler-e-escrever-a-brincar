@@ -17,6 +17,8 @@ import type {
   InterventionProfile,
   MonthId,
   PedagogicalActivity,
+  Professor,
+  ProfessorRole,
   SessionAutonomy,
   SessionRecord,
   SchoolYear,
@@ -69,6 +71,24 @@ export function onAuthChange(cb: (session: Session | null) => void) {
     cb(session)
   );
   return () => data.subscription.unsubscribe();
+}
+
+/**
+ * The signed-in account's row in "professors", or null when that account
+ * isn't a professor (it then has no access to the teacher area).
+ */
+export async function getProfessor(userId: string): Promise<Professor | null> {
+  const row = check(
+    await supabase().from('professors').select('*').eq('id', userId).maybeSingle()
+  ) as Row | null;
+  return row
+    ? {
+        id: row.id as string,
+        username: row.username as string,
+        displayName: row.display_name as string,
+        role: row.role as ProfessorRole,
+      }
+    : null;
 }
 
 // -------------------------------------------------------------- students

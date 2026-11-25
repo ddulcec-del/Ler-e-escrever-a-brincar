@@ -13,6 +13,7 @@ import type {
 import { InteractiveActivityModal } from '../InteractiveActivityModal';
 import { ExerciseEditor } from './ExerciseEditor';
 import { TYPE_LABELS, newActivity, questionCount } from './exerciseTypes';
+import { EditOnly, useCanEdit } from './access';
 import { Card, ErrorText, errorMessage } from './ui';
 
 interface ExerciseListProps {
@@ -34,6 +35,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
   audioEnabled,
   highlightKeywords,
 }) => {
+  const canEdit = useCanEdit();
   const [editing, setEditing] = useState<PedagogicalActivity | null>(null);
   const [previewing, setPreviewing] = useState<PedagogicalActivity | null>(null);
   const [search, setSearch] = useState('');
@@ -164,6 +166,10 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
     );
   }
 
+  if (activities.length === 0 && !canEdit) {
+    return <p className="text-ink-soft">Ainda não há exercícios.</p>;
+  }
+
   if (activities.length === 0) {
     return (
       <Card
@@ -196,14 +202,16 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
           {activities.length} exercício(s) · {visibleCount} visíveis para os alunos ·{' '}
           {activities.length - visibleCount} ocultos
         </p>
-        <button
-          type="button"
-          className="btn btn-pen btn-sm"
-          onClick={() => setEditing(newActivity(nextSortOrder))}
-        >
-          <Plus className="w-4 h-4" />
-          Novo exercício
-        </button>
+        <EditOnly>
+          <button
+            type="button"
+            className="btn btn-pen btn-sm"
+            onClick={() => setEditing(newActivity(nextSortOrder))}
+          >
+            <Plus className="w-4 h-4" />
+            Novo exercício
+          </button>
+        </EditOnly>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -297,17 +305,20 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-paper btn-sm"
-                        disabled={busyId === a.id}
-                        onClick={() => act(a.id, () => db.setActivityPublished(a.id, hidden))}
-                      >
-                        {hidden ? 'Mostrar' : 'Ocultar'}
-                      </button>
+                      <EditOnly>
+                        <button
+                          type="button"
+                          className="btn btn-paper btn-sm"
+                          disabled={busyId === a.id}
+                          onClick={() => act(a.id, () => db.setActivityPublished(a.id, hidden))}
+                        >
+                          {hidden ? 'Mostrar' : 'Ocultar'}
+                        </button>
+                      </EditOnly>
                       <button type="button" className="btn btn-paper btn-sm" onClick={() => setPreviewing(a)}>
                         Pré-visualizar
                       </button>
+                      <EditOnly>
                       <button type="button" className="btn btn-paper btn-sm" onClick={() => setEditing(a)}>
                         Editar
                       </button>
@@ -322,6 +333,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
                       >
                         Apagar
                       </button>
+                      </EditOnly>
                     </div>
                   </li>
                 );
@@ -331,6 +343,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
         );
       })}
 
+      <EditOnly>
       <div className="border-t border-edge pt-4 flex flex-wrap items-center gap-3 text-sm">
         <button
           type="button"
@@ -345,6 +358,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
         </span>
         {importMessage && <span className="font-semibold text-good">{importMessage}</span>}
       </div>
+      </EditOnly>
 
       {previewModal}
     </div>

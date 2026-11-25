@@ -82,8 +82,15 @@ function DemoBanner() {
         <span>
           <strong>Modo de demonstração local</strong>: o Supabase não está
           ligado, por isso os dados ficam só neste navegador. Área da
-          Professora: utilizador <code>{db.DEMO_USERNAME}</code>, palavra-passe{' '}
-          <code>{db.DEMO_PASSWORD}</code>.
+          Professora:{' '}
+          {db.DEMO_ACCOUNTS.map((a, i) => (
+            <React.Fragment key={a.id}>
+              {i > 0 && ' ou '}
+              <code>{a.username}</code> / <code>{a.password}</code>
+              {a.role === 'auditor' && ' (só consulta)'}
+            </React.Fragment>
+          ))}
+          .
         </span>
         <button
           type="button"
