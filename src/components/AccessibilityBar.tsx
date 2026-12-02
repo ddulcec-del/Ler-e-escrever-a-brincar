@@ -61,7 +61,7 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
           aria-expanded={openOnPhone}
           className="w-full flex items-center justify-between h-9 text-ink"
         >
-          <span className="hand text-2xl font-bold">Ajudas para ler</span>
+          <span className="hand text-2xl font-bold">Ajudas</span>
           <ChevronDown
             className={`w-5 h-5 transition-transform ${openOnPhone ? 'rotate-180' : ''}`}
           />
@@ -74,7 +74,7 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
         }`}
       >
         <span className="hand text-[1.4rem] font-bold text-ink hidden xl:inline whitespace-nowrap">
-          Ajudas para ler:
+          Ajudas:
         </span>
 
         {/* Reading helps: on/off */}
