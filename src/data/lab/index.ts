@@ -3,6 +3,7 @@
  * The exercises reach students through the database like every other one
  * (imported in the Área da Professora); this file only describes the areas.
  */
+import type { DoodleName } from '../../components/Sketch';
 import type {
   LabStrand,
   NavSectionId,
@@ -30,7 +31,8 @@ export interface LabStrandInfo {
   /** What the student reads at the top of the page. */
   lead: string;
   schoolYear: SchoolYear;
-  emoji: string;
+  /** Line drawing in the site's pencil style (the same as in the menu). */
+  doodle: DoodleName;
   /** Where the area lives in the student menu (Histórias joins the stories page). */
   section: NavSectionId;
 }
@@ -42,7 +44,7 @@ export const LAB_STRANDS: LabStrandInfo[] = [
     lead:
       '26 unidades para aprender a ler. As letras de cada unidade estão pintadas a cor. Toca numa palavra para a ouvires. No fim, há jogos para contar, encontrar, construir e escrever, e ganhas estrelas.',
     schoolYear: '1.º ano',
-    emoji: '🔤',
+    doodle: 'letters',
     section: 'silabas',
   },
   {
@@ -51,7 +53,7 @@ export const LAB_STRANDS: LabStrandInfo[] = [
     lead:
       'Dezoito textos engraçados, um para cada caso especial de leitura. Toca numa frase para a ouvir. As palavras a treinar estão pintadas.',
     schoolYear: '3.º ano',
-    emoji: '📖',
+    doodle: 'magnifier',
     section: 'leitura',
   },
   {
@@ -60,7 +62,7 @@ export const LAB_STRANDS: LabStrandInfo[] = [
     lead:
       'Textos de vários géneros: histórias, poemas, adivinhas, cartas, convites, notícias e textos informativos. Lê, ouve e responde.',
     schoolYear: '3.º ano',
-    emoji: '📚',
+    doodle: 'book',
     section: 'historias',
   },
   {
@@ -69,7 +71,7 @@ export const LAB_STRANDS: LabStrandInfo[] = [
     lead:
       'Escolhe um conteúdo e resolve os desafios. Se errares, lê a explicação e tenta outra vez: o erro também ensina.',
     schoolYear: '3.º ano',
-    emoji: '🧩',
+    doodle: 'puzzle',
     section: 'gramatica',
   },
   {
@@ -78,7 +80,7 @@ export const LAB_STRANDS: LabStrandInfo[] = [
     lead:
       'Escreve a palavra que falta. Podes ouvir a frase. Se errares, vês a regra que ajuda a não te enganares outra vez.',
     schoolYear: '3.º ano',
-    emoji: '✏️',
+    doodle: 'pencil',
     section: 'ortografia',
   },
 ];

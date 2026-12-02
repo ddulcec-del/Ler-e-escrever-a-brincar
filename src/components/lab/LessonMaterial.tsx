@@ -182,11 +182,6 @@ export const LessonMaterial: React.FC<{
         className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3 text-left"
       >
         <span className="flex items-center gap-3 min-w-0">
-          {m.emoji && (
-            <span aria-hidden="true" className="text-3xl leading-none">
-              {m.emoji}
-            </span>
-          )}
           <span className="hand text-3xl font-bold text-pen leading-none">
             {open ? 'Ler primeiro' : hasText ? 'Ver o texto outra vez' : 'Ver a explicação outra vez'}
           </span>

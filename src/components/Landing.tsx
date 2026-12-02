@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Volume2 } from 'lucide-react';
 import { MONTHLY_MODULES } from '../data/curriculumData';
 import { LAB_STRANDS } from '../data/lab';
+import { StrandIcon } from './lab/StrandIcon';
 import {
   ActivityResult,
   LabStrand,
@@ -344,15 +345,15 @@ export const Landing: React.FC<LandingProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenLab(st.id)}
-                className={`mk-${i} group w-full h-full text-left bg-sheet border-2 border-ink rounded-[3px] shadow-[3px_3px_0_0_var(--color-ink)] overflow-hidden transition-transform hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_0_var(--color-ink)]`}
+                // flex-col: a button centres its content vertically, which
+                // pushed the coloured band down on the shorter cards.
+                className={`mk-${i} group w-full h-full flex flex-col text-left bg-sheet border-2 border-ink rounded-[3px] shadow-[3px_3px_0_0_var(--color-ink)] overflow-hidden transition-transform hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_0_var(--color-ink)]`}
               >
-                <span aria-hidden="true" className="block h-2.5 bg-(--mk) border-b-2 border-ink" />
-                <span className="flex items-start gap-3 p-4">
-                  <span aria-hidden="true" className="text-3xl leading-none">
-                    {st.emoji}
-                  </span>
+                <span aria-hidden="true" className="block h-2.5 shrink-0 bg-(--mk) border-b-2 border-ink" />
+                <span className="flex-1 flex flex-col items-start gap-3 p-4">
+                  <StrandIcon strand={st} className="transition-transform group-hover:-rotate-6" />
                   <span className="min-w-0">
-                    <span className="font-display block text-xl font-extrabold tracking-tight text-ink">
+                    <span className="font-display block text-xl font-extrabold tracking-tight text-ink text-balance">
                       {st.label}
                     </span>
                     <span className="label-print">{st.schoolYear}</span>

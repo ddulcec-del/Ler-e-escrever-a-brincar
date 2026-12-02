@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, ArrowRight, Play, Volume2 } from 'lucide-react';
 import { COMPETENCIES, MONTHLY_MODULES } from '../data/curriculumData';
 import { LAB_STRANDS } from '../data/lab';
+import { StrandIcon } from './lab/StrandIcon';
 import {
   ActivityResult,
   LabStrand,
@@ -237,7 +238,7 @@ export const MonthlyModuleView: React.FC<MonthlyModuleViewProps> = ({
                   onClick={() => onOpenLab(strand.id)}
                   className={`mk-${LAB_STRANDS.indexOf(strand)} btn btn-paper`}
                 >
-                  <span aria-hidden="true">{strand.emoji}</span>
+                  <StrandIcon strand={strand} size="w-7 h-7" className="-my-1 !border-[1.6px]" />
                   <span>{strand.label}</span>
                   <span className="px-1.5 rounded-[2px] bg-(--mk) text-ink tabular-nums">
                     {count}

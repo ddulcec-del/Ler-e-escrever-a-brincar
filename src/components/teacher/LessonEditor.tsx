@@ -120,15 +120,7 @@ export const MaterialEditor: React.FC<{
       title="Material (o que o aluno lê primeiro)"
       subtitle="Aparece antes das perguntas, no quadro “Ler primeiro”. Os campos vazios não aparecem."
     >
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Field label="Emoji">
-          <input
-            className="field text-center"
-            maxLength={8}
-            value={text('emoji')}
-            onChange={(e) => set('emoji', e.target.value)}
-          />
-        </Field>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
         <Field label="Cor do marcador">
           <select
             className="field"

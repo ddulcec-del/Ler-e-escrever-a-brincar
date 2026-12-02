@@ -4,6 +4,7 @@ import { COLOR_GROUPS, LabStrandInfo } from '../../data/lab';
 import type { ActivityResult, PedagogicalActivity } from '../../types/pedagogical';
 import { bestResult } from '../../utils/progress';
 import { Doodle } from '../Sketch';
+import { StrandIcon } from './StrandIcon';
 
 interface StrandViewProps {
   strand: LabStrandInfo;
@@ -94,11 +95,9 @@ export const StrandView: React.FC<StrandViewProps> = ({
           <div className="label-print">
             Laboratório de leitura e escrita · {strand.schoolYear}
           </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-ink mt-1">
-            <span aria-hidden="true" className="mr-2">
-              {strand.emoji}
-            </span>
-            {strand.label}
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-ink mt-1 flex items-center gap-3">
+            <StrandIcon strand={strand} size="w-11 h-11 sm:w-12 sm:h-12" />
+            <span>{strand.label}</span>
           </h1>
           <p className="text-base text-ink-soft mt-3 max-w-2xl">{strand.lead}</p>
         </div>
@@ -181,17 +180,13 @@ export const StrandView: React.FC<StrandViewProps> = ({
                 <div className="p-6 flex flex-col justify-between gap-5 flex-1">
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-3">
-                      <span className="label-print">{a.topic}</span>
+                      {/* The content, unless it just repeats the title */}
+                      <span className="label-print">
+                        {a.topic && a.topic !== (a.gameTitle || a.title) ? a.topic : ''}
+                      </span>
                       <Score r={r} className="-mt-1 shrink-0" />
                     </div>
-                    <h2 className="text-xl font-bold text-ink">
-                      {a.material?.emoji && (
-                        <span aria-hidden="true" className="mr-2">
-                          {a.material.emoji}
-                        </span>
-                      )}
-                      {a.gameTitle || a.title}
-                    </h2>
+                    <h2 className="text-xl font-bold text-ink">{a.gameTitle || a.title}</h2>
                     <p className="text-sm text-ink-soft">{a.pedagogicalObjective}</p>
                   </div>
                   <div>
