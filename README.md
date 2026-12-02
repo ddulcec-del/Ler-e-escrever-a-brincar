@@ -4,7 +4,7 @@ Plataforma educativa interativa de intervenção psicopedagógica na leitura, es
 linguagem oral e compreensão para alunos do 1.º Ciclo — Agrupamento de Escolas de
 Paço de Arcos.
 
-**Site:** https://ddulcec-del.github.io/Ler-e-escrever-a-brincar/
+**Site:** https://ler-e-escrever-a-brincar.vercel.app
 
 ## Funcionalidades
 
@@ -57,8 +57,9 @@ o aluno escolhido nesse dispositivo.
 4. **Project Settings → API**: copiar o *Project URL* e a chave pública
    (*publishable* ou *anon*) para:
    - `.env.local` (copiar de [`.env.example`](.env.example)), para desenvolvimento;
-   - **GitHub → Settings → Secrets and variables → Actions**: criar os secrets
-     `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_KEY`, para o site publicado.
+   - **Vercel → projeto → Settings → Environment Variables**: as variáveis
+     `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_KEY`, para o site publicado
+     (ou `vercel env add`).
 5. Só entram na Área da Professora as contas da tabela `professors` (ver abaixo).
    As contas que já existiam quando a tabela foi criada passaram a *teacher*.
 6. Abrir o site → **Área da Professora** → entrar → **Exercícios** →
@@ -152,6 +153,10 @@ NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_KEY= npm run dev
 
 ## Publicação
 
-Cada alteração enviada para o ramo `main` é publicada automaticamente no
-GitHub Pages pelo workflow `.github/workflows/deploy.yml` (o GitHub instala,
-verifica e constrói o site sozinho), usando os secrets do Supabase.
+O site está na [Vercel](https://vercel.com), ligada a este repositório no GitHub:
+cada alteração enviada para o ramo `main` é publicada automaticamente em
+produção (https://ler-e-escrever-a-brincar.vercel.app); os outros ramos têm um
+endereço de pré-visualização. As variáveis do Supabase estão no projeto da Vercel.
+
+Quando uma alteração traz uma migração nova em `supabase/migrations/`, aplicá-la
+**antes** de enviar para `main`: `supabase db push`.
