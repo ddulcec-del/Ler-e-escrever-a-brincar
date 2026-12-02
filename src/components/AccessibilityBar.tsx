@@ -18,14 +18,16 @@ const TickToggle: React.FC<{
   on: boolean;
   onToggle: () => void;
   label: string;
+  /** Shown on tablets (640–1279 px) so the bar fits on one line. */
+  shortLabel?: string;
   hint: string;
   ariaLabel?: string;
-}> = ({ on, onToggle, label, hint, ariaLabel }) => (
+}> = ({ on, onToggle, label, shortLabel, hint, ariaLabel }) => (
   <button
     type="button"
     onClick={onToggle}
     aria-pressed={on}
-    aria-label={ariaLabel}
+    aria-label={ariaLabel ?? (shortLabel ? label : undefined)}
     title={hint}
     className="group inline-flex items-center gap-2 h-9 text-ink font-semibold whitespace-nowrap"
   >
@@ -38,7 +40,14 @@ const TickToggle: React.FC<{
         />
       )}
     </span>
-    <span>{label}</span>
+    {shortLabel ? (
+      <>
+        <span className="sm:hidden xl:inline">{label}</span>
+        <span className="hidden sm:inline xl:hidden">{shortLabel}</span>
+      </>
+    ) : (
+      <span>{label}</span>
+    )}
   </button>
 );
 
@@ -69,28 +78,31 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
       </div>
 
       <div
-        className={`max-w-7xl mx-auto flex-wrap items-center gap-x-3.5 gap-y-2 sm:flex ${
+        // One line when it fits; otherwise two tidy rows, both starting on
+        // the left (space-between leaves a lone item at the start).
+        className={`max-w-7xl mx-auto flex-wrap items-center justify-between gap-x-3 xl:gap-x-3.5 gap-y-2 sm:flex ${
           openOnPhone ? 'flex pt-1 pb-2' : 'hidden'
         }`}
       >
-        <span className="hand text-[1.4rem] font-bold text-ink hidden xl:inline whitespace-nowrap">
-          Ajudas:
-        </span>
-
         {/* Reading helps: on/off */}
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 xl:flex-nowrap">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 xl:gap-x-3.5 gap-y-1">
+          <span className="hand text-[1.4rem] font-bold text-ink hidden xl:inline whitespace-nowrap">
+            Ajudas:
+          </span>
           <TickToggle
             on={settings.highlightKeywords}
             onToggle={() =>
               onChange({ highlightKeywords: !settings.highlightKeywords })
             }
             label="Destacar palavras-chave"
+            shortLabel="Destacar"
             hint="Pinta as palavras mais importantes dos textos"
           />
           <TickToggle
             on={settings.audioEnabled}
             onToggle={() => onChange({ audioEnabled: !settings.audioEnabled })}
             label="Ouvir em voz alta"
+            shortLabel="Ouvir"
             hint="Mostra os botões para ouvir os textos lidos em voz alta"
           />
           <TickToggle
@@ -107,6 +119,7 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
               onChange({ theme: settings.theme === 'light' ? 'dark' : 'light' })
             }
             label="Modo escuro"
+            shortLabel="Escuro"
             hint="Fundo escuro com letras claras"
             ariaLabel={
               settings.theme === 'light'
@@ -117,13 +130,16 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
         </div>
 
         {/* Text appearance */}
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 xl:ml-auto xl:flex-nowrap">
+        {/* On tablets the words Letra / Tamanho / Espaço are only read out
+            (sr-only), to keep the bar on one line. */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 xl:gap-x-3.5 gap-y-2">
           <div className="flex items-center gap-2">
-            <label htmlFor="access-font-select" className="label-print">
+            <label htmlFor="access-font-select" className="label-print sm:max-xl:sr-only">
               Letra
             </label>
             <select
               id="access-font-select"
+              title="Tipo de letra"
               value={settings.fontFamily}
               onChange={(e) =>
                 onChange({
@@ -142,7 +158,7 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
           </div>
 
           <div className="flex items-center gap-2" role="group" aria-label="Tamanho da letra">
-            <span className="label-print">Tamanho</span>
+            <span className="label-print sm:max-xl:sr-only">Tamanho</span>
             <div className="inline-flex border-[1.6px] border-ink rounded-[2px] overflow-hidden divide-x-[1.6px] divide-ink">
               {(
                 [
@@ -167,7 +183,7 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
           </div>
 
           <div className="flex items-center gap-2" role="group" aria-label="Espaço entre letras e linhas">
-            <span className="label-print">Espaço</span>
+            <span className="label-print sm:max-xl:sr-only">Espaço</span>
             <div className="inline-flex border-[1.6px] border-ink rounded-[2px] overflow-hidden divide-x-[1.6px] divide-ink">
               {(
                 [
@@ -181,6 +197,7 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
                   type="button"
                   onClick={() => onChange({ spacing: sp.id })}
                   aria-pressed={settings.spacing === sp.id}
+                  title={`Espaço entre letras e linhas: ${sp.label.toLowerCase()}`}
                   className={`${segmentClass(settings.spacing === sp.id)} text-[0.8rem]`}
                 >
                   {sp.label}
