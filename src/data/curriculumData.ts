@@ -76,6 +76,24 @@ export const COMPETENCIES: CompetencyInfo[] = [
     shortLabel: 'Autonomia',
     description: 'Seleção de recursos de apoio, transferência de estratégias e autorregulação.',
   },
+  {
+    id: 'consciencia_fonologica',
+    label: 'Consciência fonológica',
+    shortLabel: 'Consciência fonológica',
+    description: 'Sílabas, rimas e sons das palavras; correspondência entre letras e sons.',
+  },
+  {
+    id: 'gramatica',
+    label: 'Gramática',
+    shortLabel: 'Gramática',
+    description: 'Classes de palavras, flexão, tipos de frase, acentuação e pontuação.',
+  },
+  {
+    id: 'ortografia',
+    label: 'Ortografia',
+    shortLabel: 'Ortografia',
+    description: 'Escrita correta das palavras e aplicação das regras ortográficas.',
+  },
 ];
 
 export const INTERVENTION_PROFILES: Record<
@@ -93,10 +111,12 @@ export const INTERVENTION_PROFILES: Record<
     description:
       'Prioriza precisão e fluência leitora, compreensão, vocabulário, organização de ideias e produção escrita.',
     defaultCompetencies: [
+      'consciencia_fonologica',
       'precisao_leitora',
       'fluencia_leitora',
       'vocabulario',
       'compreensao_textos',
+      'ortografia',
       'producao_escrita',
     ],
   },
@@ -127,6 +147,9 @@ export const INTERVENTION_PROFILES: Record<
       'compreensao_textos',
       'producao_escrita',
       'autonomia',
+      'consciencia_fonologica',
+      'gramatica',
+      'ortografia',
     ],
   },
 };

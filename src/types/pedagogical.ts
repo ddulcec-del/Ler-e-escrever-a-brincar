@@ -11,7 +11,12 @@ export type NavSectionId =
   | 'historias'
   | 'biblioteca'
   | 'progresso'
-  | 'professora';
+  | 'professora'
+  // Laboratório de Leitura e Escrita
+  | 'silabas'
+  | 'leitura'
+  | 'gramatica'
+  | 'ortografia';
 
 export type MonthId =
   | 'janeiro'
@@ -36,7 +41,10 @@ export type CompetencyId =
   | 'organizacao_discurso'
   | 'compreensao_textos'
   | 'producao_escrita'
-  | 'autonomia';
+  | 'autonomia'
+  | 'consciencia_fonologica'
+  | 'gramatica'
+  | 'ortografia';
 
 export interface CompetencyInfo {
   id: CompetencyId;
@@ -82,6 +90,11 @@ export interface ActivityResult {
   hintsUsed: number;
   autonomyDegree: 'Com apoio total' | 'Com apoio parcial' | 'Autónomo';
   notes?: string;
+  /**
+   * Questions answered right at the first try (out of totalCount). Only
+   * recorded since the Laboratório; older results leave it empty.
+   */
+  firstTryCorrect?: number;
 }
 
 export type AssessmentRating = 'Emergente' | 'Em desenvolvimento' | 'Consolidado';
@@ -150,12 +163,14 @@ export interface FinalReport {
 }
 
 export interface AccessibilitySettings {
-  fontFamily: 'default' | 'arial' | 'verdana' | 'opendyslexic';
+  fontFamily: 'default' | 'andika' | 'arial' | 'verdana' | 'opendyslexic';
   fontSize: 'normal' | 'large' | 'xlarge';
   spacing: 'normal' | 'relaxed' | 'wide';
   theme: 'light' | 'dark';
   audioEnabled: boolean;
   highlightKeywords: boolean;
+  /** Chime and little stars when an answer is right (absent = on). */
+  soundEffects?: boolean;
 }
 
 export type ExerciseType =
@@ -166,10 +181,25 @@ export type ExerciseType =
   | 'fill_blank'
   | 'matching'
   | 'guided_reading'
-  | 'guided_writing';
+  | 'guided_writing'
+  /** A unit of the Laboratório: each question says its own `kind`. */
+  | 'lesson';
+
+/** How one question of a lesson is played. */
+export type QuestionKind =
+  | 'multiple_choice'
+  | 'word_order'
+  | 'sequence_order'
+  | 'classify'
+  | 'type_answer'
+  | 'open_answer';
 
 export interface ExerciseQuestion {
   id: string;
+  /** Lessons only: which player this question uses. */
+  kind?: QuestionKind;
+  /** Heading the question belongs to (e.g. "Interpretação", "Perceção"). */
+  section?: string;
   prompt: string;
   audioText?: string;
   visualEmoji?: string;
@@ -196,6 +226,59 @@ export interface ExerciseQuestion {
   wordBank?: string[];
   sentenceStarter?: string;
   checklist?: string[];
+  /** Shown with the praise once the answer is right. */
+  explanation?: string;
+  // For word_order: other orders that are also right, and how the pieces
+  // join when shown (syllables join with '', words with a space).
+  acceptedOrders?: string[][];
+  joinWith?: string;
+  // For classify: each item goes into one category (index into categories).
+  categories?: string[];
+  items?: { text: string; category: number }[];
+  // For type_answer
+  acceptedAnswers?: string[];
+  caseSensitive?: boolean;
+  /** The answer fills the gap in a sentence: before + ___ + after. */
+  blank?: { before: string; after: string };
+  /** Dictation: the student only hears audioText. */
+  audioOnly?: boolean;
+  // For open_answer: not marked, the student compares with the model.
+  modelAnswer?: string;
+}
+
+/** The areas of the Laboratório de Leitura e Escrita. */
+export type LabStrand = 'silabas' | 'leitura' | 'historias' | 'gramatica' | 'ortografia';
+
+/**
+ * What a lesson shows before its questions: a rule, a text, words to
+ * train... Every field is optional; the player shows the ones present.
+ */
+export interface ActivityMaterial {
+  emoji?: string;
+  /** Short letters for the unit tile (Sílabas: "p", "lh", "a e i"). */
+  badge?: string;
+  /** One of the five highlighter colours (0–4). */
+  colorGroup?: number;
+  /** The rule or explanation; **bold** is allowed. */
+  rule?: string;
+  keyWord?: string;
+  analysis?: string;
+  note?: string;
+  syllableFamily?: string[];
+  /** Words to read; syllables may be split with "-". */
+  words?: string[];
+  sentences?: string[];
+  textTitle?: string;
+  /** Line breaks are kept (poems, letters). */
+  text?: string;
+  /** Words painted in the text… */
+  targetWords?: string[];
+  /** …or the letters matching this pattern (RegExp source, flags "giu"). */
+  highlightPattern?: string;
+  thinkAbout?: string;
+  genre?: string;
+  /** For the teacher only: never shown to students. */
+  teacherNote?: string;
 }
 
 export interface PedagogicalActivity {
@@ -214,6 +297,13 @@ export interface PedagogicalActivity {
   /** Hidden activities are kept for the teacher but not shown to students. */
   published?: boolean;
   sortOrder?: number;
+  /** Laboratório area; activities of the monthly plan have none. */
+  strand?: LabStrand;
+  /** What is practised (e.g. "x com som de ch"); groups the progress report. */
+  topic?: string;
+  /** The school year the content was written for. */
+  schoolYear?: SchoolYear;
+  material?: ActivityMaterial;
 }
 
 export interface MonthlyModule {

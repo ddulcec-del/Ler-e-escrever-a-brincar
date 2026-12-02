@@ -80,7 +80,7 @@ export const PencilMark: React.FC<{ className?: string }> = ({
   </svg>
 );
 
-type DoodleName =
+export type DoodleName =
   | 'star'
   | 'arrow'
   | 'spiral'
@@ -92,7 +92,12 @@ type DoodleName =
   | 'home'
   | 'route'
   | 'apple'
-  | 'spark';
+  | 'spark'
+  | 'owl'
+  | 'letters'
+  | 'magnifier'
+  | 'puzzle'
+  | 'pencil';
 
 const DOODLES: Record<DoodleName, React.ReactNode> = {
   star: (
@@ -156,6 +161,39 @@ const DOODLES: Record<DoodleName, React.ReactNode> = {
   tick: <path d="M7 26.500c3.500 3 6 6.500 8 10.500C21 24 29 14 41 7" />,
   spark: (
     <path d="M24 5v11M24 32v11M5 24h11M32 24h11M11 11l7 7M30 30l7 7M37 11l-7 7M18 30l-7 7" />
+  ),
+  owl: (
+    <>
+      <path d="M12.500 8.500l4.500 6.500M35.500 8.500l-4.500 6.500" />
+      <path d="M24 11c-9 0-14 7-14 15.500C10 35.500 15.500 42 24 42s14-6.500 14-15.500C38 18 33 11 24 11z" />
+      <path d="M18.500 18.500a4 4 0 1 1 0 8 4 4 0 1 1 0-8zM29.500 18.500a4 4 0 1 1 0 8 4 4 0 1 1 0-8z" />
+      <path d="M18.500 22.500h.1M29.500 22.500h.1" strokeWidth={4} />
+      <path d="M22.300 28l1.700 3.200 1.700-3.200z" />
+      <path d="M16.500 35c2.300 1.600 4.800 2.300 7.500 2.300s5.200-.7 7.500-2.300" />
+    </>
+  ),
+  letters: (
+    <>
+      <path d="M5.500 38L13 11l7.500 27M8.500 29h9" />
+      <path d="M27.500 9.500v28.500" />
+      <path d="M27.500 29c0-5 3-8 6.500-8s6.500 3 6.500 8.300-3 8.200-6.500 8.200-6.500-3.300-6.500-8.500z" />
+    </>
+  ),
+  magnifier: (
+    <>
+      <path d="M20.500 7.500c7 0 12.500 5.500 12.500 12.500s-5.500 12.500-12.500 12.500S8 27 8 20 13.500 7.500 20.500 7.500z" />
+      <path d="M29.500 29.500l11 11" strokeWidth={4} />
+      <path d="M14 18c.8-2.800 3-4.600 6-5" />
+    </>
+  ),
+  puzzle: (
+    <path d="M9 15h9.500c-1.500-5 1-8 4.500-8s6 3 4.500 8H37v9.500c5-1.500 7.500 1 7.500 4.500S42 35 37 33.500V41H27.500c1.500-4.500-1-7-4.500-7s-6 2.500-4.500 7H9z" />
+  ),
+  pencil: (
+    <>
+      <path d="M9 39.500l2.500-9L33 9l6 6-21.500 21.500z" />
+      <path d="M29 13l6 6M11.500 30.500l6 6" />
+    </>
   ),
 };
 

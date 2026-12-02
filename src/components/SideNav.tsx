@@ -12,8 +12,9 @@ interface NavLink {
 }
 
 /**
- * The 13 sections, in four groups. Each group has its own colour so the
- * split is visible at a glance: blue pen, yellow pencil, pink eraser, ink.
+ * The sections, in five groups. Each group has its own colour so the
+ * split is visible at a glance: blue pen, yellow pencil, pink eraser,
+ * green for the Laboratório, ink.
  */
 const GROUPS: {
   id: string;
@@ -41,6 +42,17 @@ const GROUPS: {
       { id: 'historias', label: 'Histórias interativas', doodle: 'book' },
       { id: 'biblioteca', label: 'Biblioteca de recursos', doodle: 'folder' },
       { id: 'progresso', label: 'O meu progresso', doodle: 'medal' },
+    ],
+  },
+  {
+    id: 'laboratorio',
+    label: 'Laboratório',
+    color: 'var(--color-good)',
+    links: [
+      { id: 'silabas', label: 'Sílabas', doodle: 'letters' },
+      { id: 'leitura', label: 'Casos de leitura', doodle: 'magnifier' },
+      { id: 'gramatica', label: 'Gramática', doodle: 'puzzle' },
+      { id: 'ortografia', label: 'Ortografia', doodle: 'pencil' },
     ],
   },
   {

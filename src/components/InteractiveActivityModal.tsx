@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -20,7 +20,15 @@ import {
   ExerciseQuestion,
   PedagogicalActivity,
 } from '../types/pedagogical';
-import { speakPt, stopSpeaking } from '../utils/speech';
+import { isSpeechSupported, speakPt, stopSpeaking } from '../utils/speech';
+import { celebrate, shake } from '../utils/effects';
+import { LessonMaterial } from './lab/LessonMaterial';
+import {
+  ClassifyQuestion,
+  OpenAnswerQuestion,
+  TypeAnswerQuestion,
+  answerKey,
+} from './lab/questions';
 import { monthName } from '../utils/months';
 import { AnswerOption, StepBoxes } from './AnswerOption';
 import { Doodle } from './Sketch';
@@ -33,7 +41,16 @@ interface InteractiveActivityModalProps {
   studentId: string;
   onClose: () => void;
   onComplete: (result: Omit<ActivityResult, 'id' | 'date'>) => void;
+  /** Chime and stars on right answers (default on). */
+  soundEffects?: boolean;
+  /** Teacher preview: shows the answer and the teacher's note. */
+  showAnswers?: boolean;
+  /** Next unit of the same area (Laboratório), offered at the end. */
+  onNext?: () => void;
+  nextLabel?: string;
 }
+
+const LEVELS: DifficultyLevel[] = [1, 2, 3];
 
 const LEVEL_LABELS: Record<DifficultyLevel, string> = {
   1: 'Nível 1 — Iniciação',
@@ -57,10 +74,31 @@ export const InteractiveActivityModal: React.FC<
   studentId,
   onClose,
   onComplete,
+  soundEffects = true,
+  showAnswers = false,
+  onNext,
+  nextLabel,
 }) => {
-  const [level, setLevel] = useState<DifficultyLevel>(initialLevel);
-  const questions: ExerciseQuestion[] =
-    activity.levels[level] || activity.levels[1];
+  // Laboratório units have a single level: only levels with questions count.
+  const availableLevels = LEVELS.filter(
+    (l) => (activity.levels[l]?.length ?? 0) > 0
+  );
+  const [level, setLevel] = useState<DifficultyLevel>(() =>
+    availableLevels.includes(initialLevel)
+      ? initialLevel
+      : availableLevels.filter((l) => l < initialLevel).pop() ??
+        availableLevels[0] ??
+        1
+  );
+  // Dictation needs a voice: without one, those questions are left out.
+  const canHear = audioEnabled && isSpeechSupported();
+  const questions: ExerciseQuestion[] = useMemo(
+    () => (activity.levels[level] ?? []).filter((q) => canHear || !q.audioOnly),
+    [activity.levels, level, canHear]
+  );
+  const kindOf = (q: ExerciseQuestion) => q.kind ?? activity.type;
+  /** Open answers are not marked, so they don't count for points or stars. */
+  const isMarked = (q: ExerciseQuestion) => kindOf(q) !== 'open_answer';
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [attempts, setAttempts] = useState(0);
@@ -70,7 +108,15 @@ export const InteractiveActivityModal: React.FC<
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'retry';
     message: string;
+    detail?: string;
   } | null>(null);
+  // Questions with a wrong try: the rest were right at the first try.
+  const [missed, setMissed] = useState<Set<number>>(new Set());
+  // What the student wrote in open answers, handed to the teacher.
+  const [openTexts, setOpenTexts] = useState<Record<string, string>>({});
+  // Ortografia "modo ditado": hear the sentence, write the word.
+  const [dictation, setDictation] = useState(false);
+  const questionRef = useRef<HTMLElement>(null);
   const [isQuestionSolved, setIsQuestionSolved] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
   // Bumped on every restart so the question state resets even when
@@ -99,6 +145,7 @@ export const InteractiveActivityModal: React.FC<
   const pressedOutside = useRef(false);
 
   const currentQuestion = questions[currentIndex];
+  const kind = currentQuestion ? kindOf(currentQuestion) : activity.type;
   const competencyInfo = COMPETENCIES.find(
     (c) => c.id === activity.competency
   );
@@ -110,24 +157,32 @@ export const InteractiveActivityModal: React.FC<
     setFeedback(null);
     setIsQuestionSolved(false);
 
-    if (activity.type === 'word_order' && currentQuestion.scrambledItems) {
+    if (kind === 'word_order' && currentQuestion.scrambledItems) {
       setAvailableWords([...currentQuestion.scrambledItems]);
       setOrderedWords([]);
     }
-    if (activity.type === 'sequence_order' && currentQuestion.scrambledItems) {
+    if (kind === 'sequence_order' && currentQuestion.scrambledItems) {
       setSequenceItems([...currentQuestion.scrambledItems]);
     }
-    if (activity.type === 'matching' && currentQuestion.pairs) {
+    if (kind === 'matching' && currentQuestion.pairs) {
       setSelectedLeft(null);
       setMatchedPairs({});
       const rights = currentQuestion.pairs.map((p) => p.right);
       setShuffledRight([...rights].reverse());
     }
-    if (activity.type === 'guided_writing') {
+    if (kind === 'guided_writing') {
       setWrittenText(currentQuestion.sentenceStarter || '');
       setCheckedItems({});
     }
-  }, [currentIndex, level, round, activity.type, currentQuestion]);
+  }, [currentIndex, level, round, kind, currentQuestion]);
+
+  // Moving on to the next question: bring it into view (the text above it
+  // can be long on a phone).
+  useEffect(() => {
+    if (currentIndex > 0) {
+      questionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [currentIndex]);
 
   // Parents pass a new onClose on every render; keep the latest in a ref so
   // the effect below runs once and doesn't cut the voice on each re-render.
@@ -164,26 +219,38 @@ export const InteractiveActivityModal: React.FC<
     setFeedback(null);
     setIsQuestionSolved(false);
     setIsFinished(false);
+    setMissed(new Set());
+    setOpenTexts({});
     setRound((prev) => prev + 1);
   };
 
   const recordSuccess = () => {
     const msg =
       POSITIVE_FEEDBACK[Math.floor(Math.random() * POSITIVE_FEEDBACK.length)];
-    setFeedback({ type: 'success', message: msg });
+    setFeedback({ type: 'success', message: msg, detail: currentQuestion?.explanation });
     setIsQuestionSolved(true);
     setCorrectCount((prev) => prev + 1);
+    // Burst from what was just pressed (or the question itself).
+    const active = document.activeElement;
+    celebrate(
+      active && questionRef.current?.contains(active) ? active : questionRef.current,
+      soundEffects
+    );
     if (audioEnabled) {
       speakPt(msg);
     }
   };
 
-  const recordRetry = () => {
+  /** A wrong try. `message` replaces the usual encouragement. */
+  const recordRetry = (message?: string) => {
     const msg =
+      message ??
       TRY_AGAIN_FEEDBACK[
         Math.floor(Math.random() * TRY_AGAIN_FEEDBACK.length)
       ];
     setFeedback({ type: 'retry', message: msg });
+    setMissed((prev) => new Set(prev).add(currentIndex));
+    shake(questionRef.current);
     if (audioEnabled) {
       speakPt(msg);
     }
@@ -195,7 +262,7 @@ export const InteractiveActivityModal: React.FC<
     setAttempts((prev) => prev + 1);
 
     const expected =
-      activity.type === 'guided_reading'
+      kind === 'guided_reading'
         ? currentQuestion.comprehensionCheck?.answer
         : currentQuestion.correctAnswer;
 
@@ -227,12 +294,21 @@ export const InteractiveActivityModal: React.FC<
   const handleCheckWordOrder = () => {
     if (isQuestionSolved || !currentQuestion.correctOrder) return;
     setAttempts((prev) => prev + 1);
-    const isMatch =
-      orderedWords.length === currentQuestion.correctOrder.length &&
-      orderedWords.every((w, i) => w === currentQuestion.correctOrder![i]);
+    const isMatch = [
+      currentQuestion.correctOrder,
+      ...(currentQuestion.acceptedOrders ?? []),
+    ].some(
+      (order) =>
+        orderedWords.length === order.length &&
+        orderedWords.every((w, i) => w === order[i])
+    );
 
     if (isMatch) {
       recordSuccess();
+      // Syllables put together: say the word that was built.
+      if (audioEnabled && currentQuestion.joinWith === '') {
+        setTimeout(() => speakPt(orderedWords.join('')), 900);
+      }
     } else {
       recordRetry();
     }
@@ -301,6 +377,14 @@ export const InteractiveActivityModal: React.FC<
       setCurrentIndex((prev) => prev + 1);
     } else {
       setIsFinished(true);
+      const marked = questions.filter(isMarked).length;
+      const firstTry = questions.filter(
+        (q, i) => isMarked(q) && !missed.has(i)
+      ).length;
+      const written = questions
+        .filter((q) => kindOf(q) === 'open_answer' && openTexts[q.id]?.trim())
+        .map((q) => `${q.prompt}\n→ ${openTexts[q.id].trim()}`)
+        .join('\n\n');
       const autonomy: ActivityResult['autonomyDegree'] =
         hintsUsed === 0
           ? 'Autónomo'
@@ -315,11 +399,13 @@ export const InteractiveActivityModal: React.FC<
         month: activity.month,
         competency: activity.competency,
         difficultyLevel: level,
-        attempts: Math.max(attempts, questions.length),
-        correctCount: questions.length,
-        totalCount: questions.length,
+        attempts: Math.max(attempts, marked),
+        correctCount: marked,
+        totalCount: marked,
+        firstTryCorrect: firstTry,
         hintsUsed,
         autonomyDegree: autonomy,
+        notes: written || undefined,
       });
     }
   };
@@ -385,6 +471,25 @@ export const InteractiveActivityModal: React.FC<
     </button>
   );
 
+  /** What the Laboratório question players report back. */
+  const players = currentQuestion && {
+    question: currentQuestion,
+    solved: isQuestionSolved,
+    onWrong: (message?: string) => {
+      setAttempts((prev) => prev + 1);
+      recordRetry(message);
+    },
+    onSolved: () => {
+      if (kindOf(currentQuestion) !== 'open_answer') {
+        setAttempts((prev) => prev + 1);
+        recordSuccess();
+      } else {
+        setIsQuestionSolved(true);
+      }
+    },
+    onProgress: () => setFeedback(null),
+  };
+
   const exampleText = activity.demonstrationExample
     .replace(/^Exemplo:\s*/i, '')
     .replace(/->/g, '→');
@@ -407,7 +512,9 @@ export const InteractiveActivityModal: React.FC<
       }}
       className="skin fixed inset-0 z-50 bg-[#151310]/70 backdrop-blur-xs flex justify-center p-3 sm:p-6 overflow-y-auto"
     >
-      <div className="bg-paper border-2 border-ink rounded-[3px] max-w-3xl w-full my-auto shadow-[8px_8px_0_0_rgb(0_0_0/0.35)]">
+      {/* break-words: with the biggest letters and widest spacing a long word
+          can be wider than a phone; it wraps instead of pushing sideways. */}
+      <div className="bg-paper border-2 border-ink rounded-[3px] max-w-3xl w-full min-w-0 my-auto break-words shadow-[8px_8px_0_0_rgb(0_0_0/0.35)]">
         {/* Header: where am I, what is this activity */}
         <div className="px-5 sm:px-8 pt-5 pb-4 flex items-start justify-between gap-4">
           <div>
@@ -441,8 +548,8 @@ export const InteractiveActivityModal: React.FC<
 
         {/* Progress and level */}
         <div className="px-5 sm:px-8 py-3 border-y-2 border-ink bg-sheet flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <div className="flex items-center gap-3">
-            <span className="label-print tabular-nums">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="label-print tabular-nums whitespace-nowrap">
               Passo {Math.min(currentIndex + 1, questions.length)} de{' '}
               {questions.length}
             </span>
@@ -457,6 +564,7 @@ export const InteractiveActivityModal: React.FC<
             />
           </div>
 
+          {availableLevels.length > 1 && (
           <div
             className="flex items-center gap-2"
             role="group"
@@ -464,7 +572,7 @@ export const InteractiveActivityModal: React.FC<
           >
             <span className="label-print">Nível</span>
             <div className="inline-flex border-[1.6px] border-ink rounded-[2px] overflow-hidden divide-x-[1.6px] divide-ink">
-              {([1, 2, 3] as DifficultyLevel[]).map((lvl) => (
+              {availableLevels.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
@@ -487,6 +595,7 @@ export const InteractiveActivityModal: React.FC<
               ))}
             </div>
           </div>
+          )}
         </div>
 
         {/* Body */}
@@ -511,11 +620,32 @@ export const InteractiveActivityModal: React.FC<
                 </p>
               </div>
 
+              {activity.strand && questions.some(isMarked) && (
+                <div className="space-y-1">
+                  <p
+                    className="text-4xl tracking-wider text-pencil [-webkit-text-stroke:1px_var(--color-ink)] break-words"
+                    aria-hidden="true"
+                  >
+                    {questions
+                      .filter(isMarked)
+                      .map((q) =>
+                        missed.has(questions.indexOf(q)) ? '☆' : '★'
+                      )
+                      .join('')}
+                  </p>
+                  <p className="text-lg font-semibold text-ink">
+                    Ganhaste{' '}
+                    {questions.filter((q, i) => isMarked(q) && !missed.has(i)).length}{' '}
+                    de {questions.filter(isMarked).length} estrelas (certas à primeira).
+                  </p>
+                </div>
+              )}
+
               <dl className="grid grid-cols-3 max-w-md mx-auto border-2 border-ink rounded-[3px] bg-sheet divide-x-2 divide-ink">
                 <div className="p-3">
                   <dt className="label-print">Desafios</dt>
                   <dd className="hand text-4xl font-bold text-ink tabular-nums">
-                    {questions.length}/{questions.length}
+                    {questions.filter(isMarked).length}/{questions.filter(isMarked).length}
                   </dd>
                 </div>
                 <div className="p-3">
@@ -541,18 +671,29 @@ export const InteractiveActivityModal: React.FC<
                   <RotateCcw className="w-4 h-4" />
                   <span>Repetir atividade</span>
                 </button>
-                <button type="button" onClick={onClose} className="btn btn-pen">
-                  <span>Voltar ao percurso</span>
-                </button>
+                {onNext ? (
+                  <button type="button" onClick={onNext} className="btn btn-pen">
+                    <span>{nextLabel ?? 'Seguinte'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button type="button" onClick={onClose} className="btn btn-pen">
+                    <span>Voltar</span>
+                  </button>
+                )}
               </div>
             </div>
+          ) : !currentQuestion ? (
+            <p className="text-lg text-ink-soft">
+              Este exercício ainda não tem perguntas para mostrar.
+            </p>
           ) : (
             currentQuestion && (
               <>
                 {/* 1 — What to do */}
                 <section className="space-y-3">
-                  <div className="flex items-start justify-between gap-4 border-l-[5px] border-pen pl-4 py-1">
-                    <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-l-[5px] border-pen pl-4 py-1">
+                    <div className="space-y-0.5 min-w-0 flex-1 basis-56">
                       <div className="hand text-2xl font-bold text-pen">
                         O que tens de fazer
                       </div>
@@ -564,7 +705,16 @@ export const InteractiveActivityModal: React.FC<
                       listenButton('Ouvir', activity.simpleInstruction)}
                   </div>
 
-                  {level === 1 && (
+                  {showAnswers && activity.material?.teacherNote && (
+                    <p className="text-base text-ink border-2 border-ink bg-sheet rounded-[3px] px-4 py-3">
+                      <span className="label-print block mb-1">
+                        Nota para a professora (os alunos não veem)
+                      </span>
+                      {activity.material.teacherNote}
+                    </p>
+                  )}
+
+                  {level === 1 && !activity.material && (
                     <div className="flex items-start gap-3 bg-pencil/25 border border-dashed border-ink/50 rounded-[3px] px-4 py-3">
                       <Doodle
                         name="spark"
@@ -580,10 +730,19 @@ export const InteractiveActivityModal: React.FC<
                   )}
                 </section>
 
+                {activity.material && (
+                  <LessonMaterial
+                    key={round}
+                    material={activity.material}
+                    audioEnabled={audioEnabled}
+                    highlight={highlightKeywords}
+                  />
+                )}
+
                 {/* 2 — The challenge */}
-                <section className="space-y-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-3">
+                <section ref={questionRef} className="space-y-4 scroll-mt-4">
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                    <div className="flex items-start gap-3 min-w-0 flex-1 basis-56">
                       {currentQuestion.visualEmoji && (
                         <span
                           className="text-4xl select-none leading-none"
@@ -592,8 +751,13 @@ export const InteractiveActivityModal: React.FC<
                           {currentQuestion.visualEmoji}
                         </span>
                       )}
-                      <div>
+                      <div className="min-w-0">
                         <div className="label-print">
+                          {currentQuestion.section && (
+                            <span className="text-pen">
+                              {currentQuestion.section} ·{' '}
+                            </span>
+                          )}
                           Desafio {currentIndex + 1}
                         </div>
                         <h3 className="text-xl sm:text-2xl font-bold text-ink leading-snug mt-0.5">
@@ -603,11 +767,30 @@ export const InteractiveActivityModal: React.FC<
                     </div>
                     {audioEnabled &&
                       currentQuestion.audioText &&
-                      listenButton('Ouvir desafio', currentQuestion.audioText)}
+                      listenButton(
+                        currentQuestion.audioOnly
+                          ? 'Ouvir a palavra'
+                          : currentQuestion.blank
+                          ? 'Ouvir a frase'
+                          : 'Ouvir desafio',
+                        currentQuestion.audioText
+                      )}
                   </div>
 
+                  {/* Ortografia: write only from what is heard */}
+                  {canHear && currentQuestion.blank && (
+                    <button
+                      type="button"
+                      onClick={() => setDictation((d) => !d)}
+                      aria-pressed={dictation}
+                      className="btn btn-paper btn-sm"
+                    >
+                      {dictation ? 'Mostrar a frase' : 'Modo ditado (só com áudio)'}
+                    </button>
+                  )}
+
                   {/* GUIDED READING */}
-                  {activity.type === 'guided_reading' &&
+                  {kind === 'guided_reading' &&
                     currentQuestion.readingText && (
                       <div className="space-y-6">
                         <div className="relative bg-sheet border-2 border-ink rounded-[3px] pl-9 sm:pl-12 pr-5 pt-3 pb-4">
@@ -649,9 +832,9 @@ export const InteractiveActivityModal: React.FC<
                     )}
 
                   {/* MULTIPLE CHOICE / TRUE FALSE / FILL BLANK */}
-                  {(activity.type === 'multiple_choice' ||
-                    activity.type === 'true_false' ||
-                    activity.type === 'fill_blank') &&
+                  {(kind === 'multiple_choice' ||
+                    kind === 'true_false' ||
+                    kind === 'fill_blank') &&
                     currentQuestion.options &&
                     renderOptions(
                       currentQuestion.options,
@@ -659,15 +842,20 @@ export const InteractiveActivityModal: React.FC<
                     )}
 
                   {/* WORD ORDER */}
-                  {activity.type === 'word_order' && (
+                  {kind === 'word_order' && (
                     <div className="space-y-5">
                       <div>
-                        <div className="label-print mb-1.5">A tua frase</div>
+                        <div className="label-print mb-1.5">
+                          {currentQuestion.joinWith === ''
+                            ? 'A tua palavra'
+                            : 'A tua frase'}
+                        </div>
                         <div className="min-h-[4.25rem] px-3 py-3 bg-sheet border-2 border-ink rounded-[3px] flex flex-wrap items-center gap-2">
                           {orderedWords.length === 0 ? (
                             <span className="hand text-2xl text-ink-soft">
-                              Clica nas palavras abaixo para construir a frase
-                              aqui...
+                              {currentQuestion.joinWith === ''
+                                ? 'Toca nas sílabas abaixo para construir a palavra aqui...'
+                                : 'Clica nas palavras abaixo para construir a frase aqui...'}
                             </span>
                           ) : (
                             orderedWords.map((word, idx) => (
@@ -688,7 +876,9 @@ export const InteractiveActivityModal: React.FC<
                       {availableWords.length > 0 && (
                         <div>
                           <div className="label-print mb-1.5">
-                            Palavras para usar
+                            {currentQuestion.joinWith === ''
+                              ? 'Sílabas para usar'
+                              : 'Palavras para usar'}
                           </div>
                           <div className="flex flex-wrap gap-2.5">
                             {availableWords.map((word, idx) => (
@@ -707,12 +897,17 @@ export const InteractiveActivityModal: React.FC<
 
                       {!isQuestionSolved &&
                         availableWords.length === 0 &&
-                        checkButton('Verificar frase', handleCheckWordOrder)}
+                        checkButton(
+                          currentQuestion.joinWith === ''
+                            ? 'Verificar palavra'
+                            : 'Verificar frase',
+                          handleCheckWordOrder
+                        )}
                     </div>
                   )}
 
                   {/* SEQUENCE ORDER */}
-                  {activity.type === 'sequence_order' && (
+                  {kind === 'sequence_order' && (
                     <div className="space-y-4">
                       <p className="text-base text-ink-soft">
                         Usa as setas para pôr cada passo no lugar certo.
@@ -767,7 +962,7 @@ export const InteractiveActivityModal: React.FC<
                   )}
 
                   {/* MATCHING */}
-                  {activity.type === 'matching' && currentQuestion.pairs && (
+                  {kind === 'matching' && currentQuestion.pairs && (
                     <div className="space-y-4">
                       <p className="text-base text-ink-soft">
                         Clica primeiro num elemento da esquerda e depois no seu
@@ -851,7 +1046,40 @@ export const InteractiveActivityModal: React.FC<
                   )}
 
                   {/* GUIDED WRITING */}
-                  {activity.type === 'guided_writing' && (
+                  {kind === 'classify' && (
+                    <ClassifyQuestion
+                      key={`${currentQuestion.id}-${round}`}
+                      {...players}
+                    />
+                  )}
+
+                  {kind === 'type_answer' && (
+                    <TypeAnswerQuestion
+                      key={`${currentQuestion.id}-${round}`}
+                      {...players}
+                      dictation={dictation}
+                    />
+                  )}
+
+                  {kind === 'open_answer' && (
+                    <OpenAnswerQuestion
+                      key={`${currentQuestion.id}-${round}`}
+                      {...players}
+                      text={openTexts[currentQuestion.id] ?? ''}
+                      onText={(t) =>
+                        setOpenTexts((prev) => ({ ...prev, [currentQuestion.id]: t }))
+                      }
+                    />
+                  )}
+
+                  {showAnswers && (
+                    <p className="text-base text-ink border-2 border-dashed border-good rounded-[3px] px-4 py-2.5">
+                      <span className="label-print mr-2">Solução</span>
+                      {answerKey(currentQuestion, kind)}
+                    </p>
+                  )}
+
+                  {kind === 'guided_writing' && (
                     <div className="space-y-5">
                       {currentQuestion.guidingQuestions && (
                         <div className="border-l-[5px] border-pencil pl-4 py-1 space-y-1.5">
@@ -957,48 +1185,66 @@ export const InteractiveActivityModal: React.FC<
 
                 {/* Immediate, encouraging feedback */}
                 {feedback && (
-                  <div
-                    role="status"
-                    className={`flex items-center gap-3 px-4 py-3 border-2 rounded-[3px] ${
-                      feedback.type === 'success'
-                        ? 'bg-good/15 border-good'
-                        : 'bg-eraser/20 border-dashed border-ink/60'
-                    }`}
-                  >
-                    {feedback.type === 'success' ? (
-                      <Doodle
-                        name="tick"
-                        className="w-8 h-8 shrink-0 text-good"
-                        strokeWidth={5}
-                      />
-                    ) : (
-                      <RotateCcw className="w-6 h-6 shrink-0 text-ink" />
-                    )}
-                    <span
-                      className={`hand text-3xl font-bold ${
+                  <div role="status" className="flex items-start gap-2 sm:gap-3">
+                    {/* The reading owl says it, in a speech bubble */}
+                    <Doodle
+                      name="owl"
+                      className={`w-12 h-12 sm:w-14 sm:h-14 shrink-0 ${
                         feedback.type === 'success' ? 'text-good' : 'text-ink'
                       }`}
+                      strokeWidth={2.6}
+                    />
+                    <div
+                      className={`relative min-w-0 flex-1 px-4 py-3 border-2 rounded-[3px] ${
+                        feedback.type === 'success'
+                          ? 'bg-good/15 border-good'
+                          : 'bg-eraser/20 border-dashed border-ink/60'
+                      }`}
                     >
-                      {feedback.message}
-                    </span>
+                      <span className="flex items-center gap-2">
+                        {feedback.type === 'success' ? (
+                          <Doodle
+                            name="tick"
+                            className="w-7 h-7 shrink-0 text-good"
+                            strokeWidth={5}
+                          />
+                        ) : (
+                          <RotateCcw className="w-5 h-5 shrink-0 text-ink" />
+                        )}
+                        <span
+                          className={`hand text-3xl font-bold ${
+                            feedback.type === 'success' ? 'text-good' : 'text-ink'
+                          }`}
+                        >
+                          {feedback.message}
+                        </span>
+                      </span>
+                      {feedback.detail && (
+                        <p className="text-base text-ink mt-1">{feedback.detail}</p>
+                      )}
+                    </div>
                   </div>
                 )}
 
                 {/* Footer actions */}
                 <div className="pt-5 border-t-2 border-dashed border-ink/40 flex flex-wrap items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!showHint) {
-                        setShowHint(true);
-                        setHintsUsed((prev) => prev + 1);
-                      }
-                    }}
-                    className="btn btn-paper btn-sm"
-                  >
-                    <HelpCircle className="w-4 h-4" />
-                    <span>Preciso de uma pista</span>
-                  </button>
+                  {currentQuestion.hint ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!showHint) {
+                          setShowHint(true);
+                          setHintsUsed((prev) => prev + 1);
+                        }
+                      }}
+                      className="btn btn-paper btn-sm"
+                    >
+                      <HelpCircle className="w-4 h-4" />
+                      <span>Preciso de uma pista</span>
+                    </button>
+                  ) : (
+                    <span />
+                  )}
 
                   {isQuestionSolved && (
                     <button

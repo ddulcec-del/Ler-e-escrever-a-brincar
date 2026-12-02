@@ -29,8 +29,21 @@ import { supabase } from './supabase';
 
 type Row = Record<string, unknown>;
 
+// Columns added by the Laboratório migration (20261202000000_laboratorio.sql).
+const LAB_COLUMNS = /\b(strand|topic|school_year|material|first_try_correct)\b/;
+const isMissingLabColumn = (message: string) =>
+  LAB_COLUMNS.test(message) && /column|schema cache/i.test(message);
+
 function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+  if (res.error) {
+    if (isMissingLabColumn(res.error.message)) {
+      throw new Error(
+        'A base de dados ainda não tem as colunas do Laboratório de Leitura e Escrita. ' +
+          'Aplique a migração com "supabase db push" (ver README) e tente de novo.'
+      );
+    }
+    throw new Error(res.error.message);
+  }
   return res.data;
 }
 
@@ -349,6 +362,10 @@ const toActivity = (r: Row): PedagogicalActivity => ({
   levels: normaliseLevels(r.levels),
   published: r.published as boolean,
   sortOrder: r.sort_order as number,
+  strand: (r.strand as PedagogicalActivity['strand'] | null) ?? undefined,
+  topic: (r.topic as string | null) ?? undefined,
+  schoolYear: (r.school_year as PedagogicalActivity['schoolYear'] | null) ?? undefined,
+  material: (r.material as PedagogicalActivity['material'] | null) ?? undefined,
 });
 
 function normaliseLevels(raw: unknown): PedagogicalActivity['levels'] {
@@ -372,6 +389,16 @@ const fromActivity = (a: PedagogicalActivity, sortOrder: number) => ({
   published: a.published ?? true,
   sort_order: sortOrder,
   updated_at: new Date().toISOString(),
+  // Only sent when used, so the monthly exercises still save on a database
+  // without the Laboratório migration.
+  ...(a.strand || a.topic || a.schoolYear || a.material
+    ? {
+        strand: a.strand ?? null,
+        topic: a.topic ?? null,
+        school_year: a.schoolYear ?? null,
+        material: a.material ?? null,
+      }
+    : {}),
 });
 
 /**
@@ -449,6 +476,7 @@ const toResult = (r: Row): ActivityResult => ({
   hintsUsed: r.hints_used as number,
   autonomyDegree: r.autonomy_degree as ActivityResult['autonomyDegree'],
   notes: (r.notes as string | null) || undefined,
+  firstTryCorrect: (r.first_try_correct as number | null) ?? undefined,
 });
 
 /** Results of one student, or of everyone when no id is given. */
@@ -462,8 +490,8 @@ export async function listResults(studentId?: string): Promise<ActivityResult[]>
 export async function addResult(
   r: Omit<ActivityResult, 'id' | 'date'>
 ): Promise<ActivityResult> {
-  const row = check(
-    await supabase()
+  const insert = (withFirstTry: boolean) =>
+    supabase()
       .from('activity_results')
       .insert({
         student_id: r.studentId,
@@ -478,11 +506,18 @@ export async function addResult(
         hints_used: r.hintsUsed,
         autonomy_degree: r.autonomyDegree,
         notes: r.notes?.trim() || null,
+        // Only sent when known, as above.
+        ...(withFirstTry && r.firstTryCorrect !== undefined
+          ? { first_try_correct: r.firstTryCorrect }
+          : {}),
       })
       .select()
-      .single()
-  );
-  return toResult(row as Row);
+      .single();
+  let res = await insert(true);
+  // A database without the Laboratório migration: a student's work must
+  // still be saved, so try again without the new column.
+  if (res.error && isMissingLabColumn(res.error.message)) res = await insert(false);
+  return toResult(check(res) as Row);
 }
 
 /** Clears results, and so points and medals. The glossary is kept. */

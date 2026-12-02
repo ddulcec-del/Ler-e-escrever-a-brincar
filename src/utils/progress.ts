@@ -65,3 +65,21 @@ export const localDay = (iso: string) => {
 };
 
 export const todayLocal = () => localDay(new Date().toISOString());
+
+/**
+ * The student's best go at an activity: most questions right at the first
+ * try. `stars` is unknown for results recorded before the Laboratório.
+ */
+export function bestResult(
+  results: ActivityResult[],
+  activityId: string
+): { done: boolean; stars?: number; total?: number } {
+  const mine = results.filter((r) => r.activityId === activityId);
+  if (mine.length === 0) return { done: false };
+  const scored = mine.filter((r) => r.firstTryCorrect !== undefined && r.totalCount > 0);
+  if (scored.length === 0) return { done: true };
+  const best = scored.reduce((a, b) =>
+    (b.firstTryCorrect ?? 0) / b.totalCount > (a.firstTryCorrect ?? 0) / a.totalCount ? b : a
+  );
+  return { done: true, stars: best.firstTryCorrect, total: best.totalCount };
+}

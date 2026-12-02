@@ -13,7 +13,10 @@ import { MonthlyModuleView } from './components/MonthlyModuleView';
 import { ResourceLibraryView } from './components/ResourceLibraryView';
 import { StudentProgressView } from './components/StudentProgressView';
 import { TeacherArea } from './components/teacher/TeacherArea';
+import { Tabs } from './components/teacher/ui';
+import { StrandView } from './components/lab/StrandView';
 import { COMPETENCIES, INTERVENTION_PROFILES } from './data/curriculumData';
+import { LAB_STRANDS, strandInfo } from './data/lab';
 import * as db from './lib/db';
 import {
   AccessibilitySettings,
@@ -22,6 +25,7 @@ import {
   DifficultyLevel,
   GlossaryEntry,
   IndividualPlan,
+  LabStrand,
   MonthId,
   NavSectionId,
   PedagogicalActivity,
@@ -150,6 +154,11 @@ export default function App() {
   const [gameLevelFilter, setGameLevelFilter] = useState<
     DifficultyLevel | 'Todos'
   >('Todos');
+  // Jogos e desafios: the monthly plan's games, or one Laboratório area.
+  const [gameAreaFilter, setGameAreaFilter] = useState<
+    'mensal' | 'todas' | LabStrand
+  >('mensal');
+  const [storiesTab, setStoriesTab] = useState<'recontar' | 'generos'>('recontar');
 
   const activeStudent = students.find((s) => s.id === activeStudentId);
 
@@ -245,6 +254,11 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openLab = (id: LabStrand) => {
+    if (id === 'historias') setStoriesTab('generos');
+    handleNavSelect(strandInfo(id).section);
+  };
+
   const greet = (name: string) => {
     if (accessibility.audioEnabled) {
       speakPt(
@@ -262,6 +276,14 @@ export default function App() {
       setPendingActivity(null);
     }
   };
+
+  /** The unit after this one in the same Laboratório area. */
+  const nextInStrand = (act: PedagogicalActivity) => {
+    if (!act.strand) return undefined;
+    const same = activities.filter((a) => a.strand === act.strand);
+    return same[same.findIndex((a) => a.id === act.id) + 1];
+  };
+  const nextActivity = runningActivity ? nextInStrand(runningActivity) : undefined;
 
   const launchActivity = (act: PedagogicalActivity) => {
     if (activeStudent) setRunningActivity(act);
@@ -499,6 +521,7 @@ export default function App() {
               onChangeStudent={() => setActiveStudentId(null)}
               onSpeakWelcome={() => activeStudent && greet(activeStudent.name)}
               onNavigate={handleNavSelect}
+              onOpenLab={openLab}
             />
           </main>
         ) : onTeacher ? (
@@ -709,6 +732,7 @@ export default function App() {
               results={studentResults}
               onLaunchActivity={launchActivity}
               onNavigateMonth={(mId) => handleNavSelect(mId)}
+              onOpenLab={openLab}
             />
           )}
 
@@ -726,6 +750,28 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-y border-dashed border-ink/40 py-3.5">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="game-area" className="label-print">
+                    Área
+                  </label>
+                  <select
+                    id="game-area"
+                    value={gameAreaFilter}
+                    onChange={(e) =>
+                      setGameAreaFilter(e.target.value as typeof gameAreaFilter)
+                    }
+                    className="rounded-xs border-[1.6px] border-ink bg-sheet px-2.5 py-1.5 text-sm text-ink max-w-full"
+                  >
+                    <option value="mensal">Planificação mensal</option>
+                    {LAB_STRANDS.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        Laboratório: {st.label}
+                      </option>
+                    ))}
+                    <option value="todas">Todas</option>
+                  </select>
+                </div>
+
                 <div className="flex items-center gap-2">
                   <label htmlFor="game-competency" className="label-print">
                     Competência
@@ -776,8 +822,10 @@ export default function App() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {activities.filter(
                   (a) =>
-                    gameCompetencyFilter === 'Todas' ||
-                    a.competency === gameCompetencyFilter
+                    (gameAreaFilter === 'todas' ||
+                      (gameAreaFilter === 'mensal' ? !a.strand : a.strand === gameAreaFilter)) &&
+                    (gameCompetencyFilter === 'Todas' ||
+                      a.competency === gameCompetencyFilter)
                 ).map((act) => {
                   const comp = COMPETENCIES.find(
                     (c) => c.id === act.competency
@@ -816,8 +864,43 @@ export default function App() {
             </div>
           )}
 
-          {/* 10. HISTÓRIAS INTERATIVAS */}
+          {/* LABORATÓRIO DE LEITURA E ESCRITA */}
+          {LAB_STRANDS.filter((st) => st.section === activeSection && st.id !== 'historias').map(
+            (st) =>
+              !loading && (
+                <StrandView
+                  key={st.id}
+                  strand={st}
+                  activities={activities}
+                  results={studentResults}
+                  onLaunch={launchActivity}
+                />
+              )
+          )}
+
+          {/* 10. HISTÓRIAS INTERATIVAS (+ Textos e géneros do Laboratório) */}
           {activeSection === 'historias' && (
+            <div className="mb-8">
+              <Tabs
+                label="Tipo de histórias"
+                tabs={[
+                  { id: 'recontar', label: 'Histórias para recontar' },
+                  { id: 'generos', label: 'Textos e géneros' },
+                ]}
+                active={storiesTab}
+                onChange={setStoriesTab}
+              />
+            </div>
+          )}
+          {activeSection === 'historias' && storiesTab === 'generos' && !loading && (
+            <StrandView
+              strand={strandInfo('historias')}
+              activities={activities}
+              results={studentResults}
+              onLaunch={launchActivity}
+            />
+          )}
+          {activeSection === 'historias' && storiesTab === 'recontar' && (
             <InteractiveStoriesView
               audioEnabled={accessibility.audioEnabled}
               highlightKeywords={accessibility.highlightKeywords}
@@ -915,6 +998,7 @@ export default function App() {
       {/* Interactive Activity Modal */}
       {runningActivity && activeStudent && (
         <InteractiveActivityModal
+          key={runningActivity.id}
           activity={runningActivity}
           initialLevel={
             gameLevelFilter !== 'Todos' ? gameLevelFilter : studentLevel
@@ -924,6 +1008,13 @@ export default function App() {
           studentId={activeStudent.id}
           onClose={() => setRunningActivity(null)}
           onComplete={handleActivityComplete}
+          soundEffects={accessibility.soundEffects !== false}
+          onNext={nextActivity ? () => setRunningActivity(nextActivity) : undefined}
+          nextLabel={
+            nextActivity
+              ? `Seguinte: ${nextActivity.gameTitle || nextActivity.title}`
+              : undefined
+          }
         />
       )}
     </div>

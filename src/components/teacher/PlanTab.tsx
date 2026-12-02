@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { COMPETENCIES, MONTHLY_MODULES } from '../../data/curriculumData';
+import { LAB_STRANDS } from '../../data/lab';
 import * as db from '../../lib/db';
 import type {
   ActivityResult,
@@ -58,6 +59,13 @@ export const PlanTab: React.FC<PlanTabProps> = ({
         ? draft.activityIds.filter((a) => a !== id)
         : [...draft.activityIds, id]
     );
+
+  /** Adds a whole Laboratório area, in its order, keeping what is there. */
+  const addAll = (ids: string[]) =>
+    set('activityIds', [
+      ...draft.activityIds,
+      ...ids.filter((id) => !draft.activityIds.includes(id)),
+    ]);
 
   const moveActivity = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -230,7 +238,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
               Mostrar só as das competências prioritárias
             </label>
             {MONTHLY_MODULES.map((m) => {
-              const list = candidates.filter((a) => a.month === m.id);
+              const list = candidates.filter((a) => a.month === m.id && !a.strand);
               if (list.length === 0) return null;
               return (
                 <div key={m.id}>
@@ -259,6 +267,53 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                     ))}
                   </ul>
                 </div>
+              );
+            })}
+            {LAB_STRANDS.map((st) => {
+              const list = candidates.filter((a) => a.strand === st.id);
+              if (list.length === 0) return null;
+              const chosen = list.filter((a) => draft.activityIds.includes(a.id)).length;
+              return (
+                <details key={st.id} className="border border-edge rounded-[3px] px-3 py-2">
+                  <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-2">
+                    <span className="label-print">
+                      Laboratório · {st.label} ({st.schoolYear}) · {chosen} de {list.length}
+                    </span>
+                  </summary>
+                  <div className="mt-2 space-y-2">
+                    {chosen < list.length && (
+                      <button
+                        type="button"
+                        className="btn btn-paper btn-sm"
+                        onClick={() => addAll(list.map((a) => a.id))}
+                      >
+                        Juntar todas, pela ordem
+                      </button>
+                    )}
+                    <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5">
+                      {list.map((a) => (
+                        <li key={a.id}>
+                          <label className="flex items-start gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5 w-4 h-4 accent-[#2b37b3]"
+                              checked={draft.activityIds.includes(a.id)}
+                              onChange={() => toggleActivity(a.id)}
+                            />
+                            <span>
+                              {a.gameTitle || a.title}{' '}
+                              <span className="text-xs text-ink-soft">
+                                · {a.topic}
+                                {a.published === false && ' · oculto'}
+                                {doneIds.has(a.id) && ' · feita ✓'}
+                              </span>
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </details>
               );
             })}
             {candidates.length === 0 && (

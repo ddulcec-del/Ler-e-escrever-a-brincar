@@ -14,6 +14,7 @@ export const TYPE_LABELS: Record<ExerciseType, string> = {
   matching: 'Associar pares',
   guided_reading: 'Leitura guiada',
   guided_writing: 'Escrita guiada',
+  lesson: 'Unidade do Laboratório',
 };
 
 /** Types whose questions can be written in the editor. */

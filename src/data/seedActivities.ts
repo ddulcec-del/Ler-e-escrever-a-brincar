@@ -5,6 +5,7 @@
  */
 import { PedagogicalActivity } from '../types/pedagogical';
 import { EXTRA_PEDAGOGICAL_ACTIVITIES } from './extraActivities';
+import { LAB_ACTIVITIES } from './lab';
 
 export const PEDAGOGICAL_ACTIVITIES: PedagogicalActivity[] = [
   // ================= JANEIRO =================
@@ -958,4 +959,6 @@ export const PEDAGOGICAL_ACTIVITIES: PedagogicalActivity[] = [
     },
   },
   ...EXTRA_PEDAGOGICAL_ACTIVITIES,
+  // Laboratório de Leitura e Escrita
+  ...LAB_ACTIVITIES,
 ];

@@ -1,8 +1,10 @@
 import React from 'react';
 import { ArrowRight, Volume2 } from 'lucide-react';
 import { MONTHLY_MODULES } from '../data/curriculumData';
+import { LAB_STRANDS } from '../data/lab';
 import {
   ActivityResult,
+  LabStrand,
   NavSectionId,
   StudentProfile,
 } from '../types/pedagogical';
@@ -19,6 +21,8 @@ interface LandingProps {
   onChangeStudent: () => void;
   onSpeakWelcome: () => void;
   onNavigate: (id: NavSectionId) => void;
+  /** Opens one area of the Laboratório (Histórias opens its own tab). */
+  onOpenLab: (strand: LabStrand) => void;
 }
 
 const STEPS = [
@@ -93,6 +97,7 @@ export const Landing: React.FC<LandingProps> = ({
   onChangeStudent,
   onSpeakWelcome,
   onNavigate,
+  onOpenLab,
 }) => {
   return (
     <div>
@@ -317,6 +322,46 @@ export const Landing: React.FC<LandingProps> = ({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* ---------- Laboratório de leitura e escrita ---------- */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20">
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
+          <div className="space-y-2">
+            <p className="label-print">Laboratório de leitura e escrita</p>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight max-w-xl">
+              Treinar letras, <span className="hl">sons e regras</span>
+            </h2>
+          </div>
+          <p className="text-base text-ink-soft max-w-md">
+            Sílabas para quem está a aprender a ler, casos especiais de
+            leitura, textos de vários géneros, gramática e ortografia.
+          </p>
+        </div>
+        <ul className="grid grid-cols-1 min-[30rem]:grid-cols-2 lg:grid-cols-5 gap-4">
+          {LAB_STRANDS.map((st, i) => (
+            <li key={st.id}>
+              <button
+                type="button"
+                onClick={() => onOpenLab(st.id)}
+                className={`mk-${i} group w-full h-full text-left bg-sheet border-2 border-ink rounded-[3px] shadow-[3px_3px_0_0_var(--color-ink)] overflow-hidden transition-transform hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_0_var(--color-ink)]`}
+              >
+                <span aria-hidden="true" className="block h-2.5 bg-(--mk) border-b-2 border-ink" />
+                <span className="flex items-start gap-3 p-4">
+                  <span aria-hidden="true" className="text-3xl leading-none">
+                    {st.emoji}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="font-display block text-xl font-extrabold tracking-tight text-ink">
+                      {st.label}
+                    </span>
+                    <span className="label-print">{st.schoolYear}</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* ---------- More to explore ---------- */}

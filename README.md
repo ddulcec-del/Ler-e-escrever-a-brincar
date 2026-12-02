@@ -12,8 +12,15 @@ Paço de Arcos.
 - Cada aluno escolhe o seu perfil, criado pela professora, e joga em nome dele
 - "O meu percurso" com as atividades escolhidas pela professora no plano
 - Percurso mensal (janeiro a junho), jogos e desafios, histórias interativas e biblioteca de recursos
+- **Laboratório de Leitura e Escrita**: *Sílabas* (método silábico, 26 unidades, 1.º ano),
+  *Casos de leitura* (18 textos), *Textos e géneros* (10 textos, no separador das Histórias),
+  *Gramática* (10 conteúdos) e *Ortografia* (16 regras), 3.º ano. Cada unidade mostra a
+  regra ou o texto (toca numa frase para a ouvir, letras pintadas por cor) e tem perguntas
+  de escolha múltipla, classificar, ordenar, escrever, ditado e resposta aberta; ganha-se
+  uma estrela por cada pergunta certa à primeira
 - Pontos, medalhas e glossário pessoal; leitura em voz alta (PT-PT)
-- Barra de acessibilidade: tipo de letra (incl. OpenDyslexic), tamanho, espaçamento, modo escuro
+- Barra de acessibilidade: tipo de letra (incl. OpenDyslexic e Andika), tamanho, espaçamento,
+  modo escuro e sons (um som e estrelinhas quando se acerta)
 
 **Área da Professora** (com login; cada professor tem a sua conta)
 - Papel *teacher* (a professora titular): pode fazer tudo
@@ -21,9 +28,13 @@ Paço de Arcos.
 - **Alunos**: criar, editar e apagar; para cada aluno:
   - *Ficha*, *Avaliação inicial*, *Plano* (competências, nível e atividades que o aluno vê),
     *Sumários* das aulas (com as atividades feitas na plataforma nesse dia) e
-    *Progresso e relatório* (histórico, comparação com a avaliação inicial, relatório para imprimir)
+    *Progresso e relatório* (histórico, comparação com a avaliação inicial, *Por conteúdo* —
+    certas à primeira, com o estado *Reforçar / Em progresso / Consolidado* e um resumo
+    para copiar —, relatório para imprimir)
   - Repor o progresso (apaga resultados, pontos e medalhas)
-- **Exercícios**: criar, editar, duplicar, ocultar, apagar e pré-visualizar
+- **Exercícios**: criar, editar, duplicar, ocultar, apagar e pré-visualizar (com as soluções);
+  filtrar por área (planificação mensal ou Laboratório). As perguntas das unidades do
+  Laboratório não se editam no editor (como as de leitura e escrita guiadas)
 
 Os dados ficam numa base de dados [Supabase](https://supabase.com), iguais em
 qualquer dispositivo. No navegador só ficam as preferências de acessibilidade e
@@ -51,7 +62,21 @@ o aluno escolhido nesse dispositivo.
 5. Só entram na Área da Professora as contas da tabela `professors` (ver abaixo).
    As contas que já existiam quando a tabela foi criada passaram a *teacher*.
 6. Abrir o site → **Área da Professora** → entrar → **Exercícios** →
-   **Importar exercícios originais** (49 exercícios). Depois, criar os alunos.
+   **Importar exercícios originais** (49 da planificação mensal e 80 do Laboratório
+   de Leitura e Escrita). Depois, criar os alunos.
+
+### Atualizar para o Laboratório de Leitura e Escrita
+
+Numa base de dados que já existia, aplicar primeiro a nova migração
+(`supabase/migrations/20261202000000_laboratorio.sql`, só acrescenta colunas):
+
+```bash
+supabase db push
+```
+
+Depois, em **Área da Professora → Exercícios**, aparece o aviso
+*"há 80 exercício(s) novos"* → **Importar**. Sem a migração, a importação
+avisa que ela falta; os resultados dos alunos continuam a ser guardados.
 
 ## Professores
 
@@ -83,6 +108,7 @@ src/
   components/teacher/     Área da Professora (alunos, plano, sumários, relatório, exercícios)
   data/                   conteúdos pedagógicos (histórias, recursos, módulos)
   data/seedActivities.ts  exercícios originais, usados só para "Importar"
+  data/lab/               Laboratório de Leitura e Escrita: áreas e exercícios
   lib/                    ligação ao Supabase e todas as leituras/escritas (db.ts)
   types/pedagogical.ts    tipos partilhados
 supabase/migrations/      tabelas e regras de acesso (supabase db push)

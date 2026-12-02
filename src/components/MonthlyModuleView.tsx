@@ -1,8 +1,10 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Play, Volume2 } from 'lucide-react';
 import { COMPETENCIES, MONTHLY_MODULES } from '../data/curriculumData';
+import { LAB_STRANDS } from '../data/lab';
 import {
   ActivityResult,
+  LabStrand,
   MonthId,
   PedagogicalActivity,
 } from '../types/pedagogical';
@@ -16,6 +18,7 @@ interface MonthlyModuleViewProps {
   results: ActivityResult[];
   onLaunchActivity: (activity: PedagogicalActivity) => void;
   onNavigateMonth: (monthId: MonthId) => void;
+  onOpenLab?: (strand: LabStrand) => void;
 }
 
 export const MonthlyModuleView: React.FC<MonthlyModuleViewProps> = ({
@@ -25,12 +28,19 @@ export const MonthlyModuleView: React.FC<MonthlyModuleViewProps> = ({
   results,
   onLaunchActivity,
   onNavigateMonth,
+  onOpenLab,
 }) => {
   const module =
     MONTHLY_MODULES.find((m) => m.id === monthId) || MONTHLY_MODULES[0];
+  // The Laboratório units of this month have their own pages: here they
+  // are only pointed to, so the month's own activities stay in front.
   const monthActivities = activities.filter(
-    (a) => a.month === module.id
+    (a) => a.month === module.id && !a.strand
   );
+  const labThisMonth = LAB_STRANDS.map((st) => ({
+    strand: st,
+    count: activities.filter((a) => a.month === module.id && a.strand === st.id).length,
+  })).filter((x) => x.count > 0);
   const completedIds = new Set(results.map((r) => r.activityId));
 
   const handleLaunchGameByName = (gameName: string) => {
@@ -210,6 +220,34 @@ export const MonthlyModuleView: React.FC<MonthlyModuleViewProps> = ({
           })}
         </div>
       </section>
+
+      {/* Laboratório units for this month */}
+      {labThisMonth.length > 0 && onOpenLab && (
+        <section className="space-y-4">
+          {sectionHeading(
+            'Treino do Laboratório',
+            'Mais exercícios para este mês',
+            'var(--color-good)'
+          )}
+          <ul className="flex flex-wrap gap-3">
+            {labThisMonth.map(({ strand, count }) => (
+              <li key={strand.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenLab(strand.id)}
+                  className={`mk-${LAB_STRANDS.indexOf(strand)} btn btn-paper`}
+                >
+                  <span aria-hidden="true">{strand.emoji}</span>
+                  <span>{strand.label}</span>
+                  <span className="px-1.5 rounded-[2px] bg-(--mk) text-ink tabular-nums">
+                    {count}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Games of the month */}
       <section className="space-y-5">

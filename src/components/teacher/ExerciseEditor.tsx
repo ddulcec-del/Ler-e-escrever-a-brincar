@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { COMPETENCIES, MONTHLY_MODULES } from '../../data/curriculumData';
 import * as db from '../../lib/db';
+import { answerKey } from '../lab/questions';
 import type {
   CompetencyId,
   DifficultyLevel,
@@ -271,10 +272,24 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
       ) : (
         <Card title="Perguntas">
           <p className="text-sm text-ink-soft">
-            Este exercício é de {TYPE_LABELS[draft.type].toLowerCase()}: as
-            perguntas mantêm-se como estão. Pode alterar os dados gerais, a
-            visibilidade, ou pré-visualizar.
+            {draft.type === 'lesson'
+              ? 'Esta é uma unidade do Laboratório de Leitura e Escrita'
+              : `Este exercício é de ${TYPE_LABELS[draft.type].toLowerCase()}`}
+            : as perguntas mantêm-se como estão. Pode alterar os dados gerais, a
+            visibilidade, ou pré-visualizar (com as soluções).
           </p>
+          {draft.type === 'lesson' && (
+            <ol className="text-sm space-y-1.5 list-decimal pl-5">
+              {LEVELS.flatMap((l) => draft.levels[l]).map((q) => (
+                <li key={q.id}>
+                  {q.section && <span className="label-print mr-1.5">{q.section}</span>}
+                  {q.prompt}
+                  <span className="text-ink-soft"> — {answerKey(q, q.kind ?? 'multiple_choice')}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {draft.type !== 'lesson' && (
           <ul className="text-sm list-disc pl-5">
             {LEVELS.map((l) => (
               <li key={l}>
@@ -283,6 +298,7 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
               </li>
             ))}
           </ul>
+          )}
         </Card>
       )}
 

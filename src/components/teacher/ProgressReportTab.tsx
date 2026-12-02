@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Printer } from 'lucide-react';
+import { Copy, Printer } from 'lucide-react';
 import {
   COMPETENCIES,
   INTERVENTION_PROFILES,
   MEDALS_CATALOG,
 } from '../../data/curriculumData';
+import { LAB_STRANDS } from '../../data/lab';
 import * as db from '../../lib/db';
 import type {
   ActivityResult,
@@ -19,6 +20,7 @@ import {
   computeMedals,
   computePoints,
   formatDate,
+  isStoryResult,
 } from '../../utils/progress';
 import { LEVEL_NAMES } from './PlanTab';
 import type { StudentRecords } from './StudentDetail';
@@ -53,6 +55,83 @@ function competencyRows(results: ActivityResult[], records: StudentRecords, plan
   }).filter((row) => row.priority || row.count > 0 || row.initial);
 }
 
+type ContentStatus = 'A observar' | 'Reforçar' | 'Em progresso' | 'Consolidado';
+
+/**
+ * Same thresholds as the Laboratório's own record: fewer than 3 questions
+ * is too little to judge; under 60 % right at the first try needs more
+ * work; 85 % or more is consolidated.
+ */
+function statusOf(ok: number, total: number): ContentStatus {
+  if (total < 3) return 'A observar';
+  const pct = (100 * ok) / total;
+  return pct < 60 ? 'Reforçar' : pct >= 85 ? 'Consolidado' : 'Em progresso';
+}
+
+/**
+ * One row per exercise done, from its latest go (how the student is doing
+ * now), grouped by area. Only results that know the first-try score count.
+ */
+function contentRows(results: ActivityResult[], activities: PedagogicalActivity[]) {
+  const latest = new Map<string, ActivityResult>();
+  const times = new Map<string, number>();
+  for (const r of results) {
+    if (r.firstTryCorrect === undefined || r.totalCount === 0) continue;
+    times.set(r.activityId, (times.get(r.activityId) ?? 0) + 1);
+    const prev = latest.get(r.activityId);
+    if (!prev || prev.date < r.date) latest.set(r.activityId, r);
+  }
+  const groups = [
+    ...LAB_STRANDS.map((st) => ({ id: st.id as string, label: `Laboratório · ${st.label}` })),
+    { id: 'mensal', label: 'Planificação mensal' },
+  ];
+  const rows = [...latest.values()].map((r) => {
+    const a = activities.find((x) => x.id === r.activityId);
+    const ok = r.firstTryCorrect ?? 0;
+    return {
+      id: r.activityId,
+      group: a?.strand ?? 'mensal',
+      order: a?.sortOrder ?? 0,
+      content: a?.topic ?? r.activityTitle,
+      ok,
+      total: r.totalCount,
+      pct: Math.round((100 * ok) / r.totalCount),
+      status: statusOf(ok, r.totalCount),
+      times: times.get(r.activityId) ?? 1,
+      date: r.date,
+    };
+  });
+  return groups
+    .map((g) => ({
+      ...g,
+      rows: rows.filter((r) => r.group === g.id).sort((a, b) => a.order - b.order),
+    }))
+    .filter((g) => g.rows.length > 0);
+}
+
+const STATUS_CLASS: Record<ContentStatus, string> = {
+  'A observar': 'bg-edge/60 text-ink-soft',
+  Reforçar: 'bg-eraser/30 text-mark',
+  'Em progresso': 'bg-pencil/30 text-ink',
+  Consolidado: 'bg-good/20 text-good',
+};
+
+function contentSummary(student: StudentProfile, groups: ReturnType<typeof contentRows>) {
+  const lines = [
+    `${student.name} — progresso por conteúdo (${formatDate(new Date().toISOString())})`,
+    'Certas à primeira tentativa, na última vez que fez cada exercício.',
+  ];
+  for (const g of groups) {
+    lines.push('', g.label);
+    for (const r of g.rows) {
+      lines.push(`- ${r.content}: ${r.ok}/${r.total} (${r.pct}%) ${r.status}`);
+    }
+  }
+  const refor = groups.flatMap((g) => g.rows.filter((r) => r.status === 'Reforçar'));
+  if (refor.length) lines.push('', `Para reforçar: ${refor.map((r) => r.content).join('; ')}.`);
+  return lines.join('\n');
+}
+
 /** Progress review plus the end-of-year report (screen and print). */
 export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
   student,
@@ -69,7 +148,19 @@ export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
   const saver = useSaver();
 
   const rows = competencyRows(results, records, plan);
+  const contents = contentRows(results, activities);
+  const toReinforce = contents.flatMap((g) => g.rows.filter((r) => r.status === 'Reforçar'));
+  const [copied, setCopied] = useState<string | null>(null);
   const medals = computeMedals(results);
+
+  const copySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(contentSummary(student, contents));
+      setCopied('Resumo copiado.');
+    } catch {
+      setCopied('Não foi possível copiar neste navegador.');
+    }
+  };
 
   const saveReport = () =>
     saver.run(async () => {
@@ -120,6 +211,46 @@ export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
           <CompetencyTable rows={rows} />
         </Card>
 
+        <Card
+          title="Por conteúdo"
+          subtitle="Perguntas certas à primeira tentativa, na última vez que o aluno fez cada exercício. Mostra que conteúdos pedem reforço."
+          actions={
+            contents.length > 0 && (
+              <button type="button" className="btn btn-paper btn-sm" onClick={copySummary}>
+                <Copy className="w-4 h-4" />
+                Copiar resumo
+              </button>
+            )
+          }
+        >
+          {copied && <p role="status" className="text-sm font-semibold text-good">{copied}</p>}
+          {contents.length === 0 ? (
+            <p className="text-ink-soft">
+              Ainda não há registos por conteúdo. Aparecem quando o aluno fizer
+              exercícios (os do Laboratório e os outros, a partir de agora).
+            </p>
+          ) : (
+            <div className="space-y-5">
+              {toReinforce.length > 0 && (
+                <p className="border-l-4 border-mark bg-eraser/15 px-4 py-2.5 text-sm">
+                  <strong>Para reforçar:</strong>{' '}
+                  {toReinforce.map((r) => r.content).join('; ')}.
+                </p>
+              )}
+              {contents.map((g) => (
+                <div key={g.id} className="space-y-1.5">
+                  <h3 className="label-print">{g.label}</h3>
+                  <ContentTable rows={g.rows} />
+                </div>
+              ))}
+              <p className="text-xs text-ink-soft">
+                A observar: menos de 3 perguntas · Reforçar: menos de 60 % ·
+                Em progresso: 60 a 84 % · Consolidado: 85 % ou mais.
+              </p>
+            </div>
+          )}
+        </Card>
+
         <Card title="Histórico de atividades">
           {results.length === 0 ? (
             <p className="text-ink-soft">Ainda não há atividades feitas.</p>
@@ -147,7 +278,9 @@ export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
                         <span className="font-semibold">{r.activityTitle}</span>
                         {r.notes && (
                           <p className="mt-1 text-ink-soft whitespace-pre-line">
-                            <span className="font-bold text-ink">Reconto: </span>
+                            <span className="font-bold text-ink">
+                              {isStoryResult(r) ? 'Reconto: ' : 'Respostas escritas: '}
+                            </span>
                             {r.notes}
                           </p>
                         )}
@@ -254,6 +387,56 @@ export const ProgressReportTab: React.FC<ProgressReportTabProps> = ({
     </>
   );
 };
+
+const ContentTable: React.FC<{ rows: ReturnType<typeof contentRows>[number]['rows'] }> = ({
+  rows,
+}) => (
+  <div className="overflow-x-auto">
+    <table className="w-full min-w-[34rem] text-sm border-collapse">
+      <thead>
+        <tr className="border-b-[1.6px] border-ink text-left">
+          <th className="py-1.5 pr-4">Conteúdo</th>
+          <th className="py-1.5 pr-4">Certas à 1.ª</th>
+          <th className="py-1.5 pr-4 w-40">%</th>
+          <th className="py-1.5 pr-4">Estado</th>
+          <th className="py-1.5">Vezes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id} className="border-b border-edge break-inside-avoid">
+            <td className="py-1.5 pr-4 font-semibold">{r.content}</td>
+            <td className="py-1.5 pr-4 tabular-nums whitespace-nowrap">
+              {r.ok}/{r.total}
+            </td>
+            <td className="py-1.5 pr-4">
+              <span className="flex items-center gap-2">
+                <span
+                  className="block h-2.5 flex-1 min-w-16 border border-ink rounded-[2px] overflow-hidden bg-sheet"
+                  aria-hidden="true"
+                >
+                  <span
+                    className={`block h-full ${r.pct < 60 ? 'bg-eraser' : 'bg-good'}`}
+                    style={{ width: `${r.pct}%` }}
+                  />
+                </span>
+                <span className="tabular-nums w-10 text-right">{r.pct}%</span>
+              </span>
+            </td>
+            <td className="py-1.5 pr-4">
+              <span
+                className={`inline-block px-2 py-0.5 rounded-[2px] text-xs font-bold whitespace-nowrap ${STATUS_CLASS[r.status]}`}
+              >
+                {r.status}
+              </span>
+            </td>
+            <td className="py-1.5 tabular-nums">{r.times}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
 
 const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: string }> = ({
   label,
@@ -419,6 +602,18 @@ const PrintableReport: React.FC<{
       <div className="mt-2">
         <CompetencyTable rows={rows} />
       </div>
+      {contentRows(results, activities).map((g) => (
+        <div key={g.id} className="mt-3 break-inside-avoid">
+          <p className="text-sm font-bold">{g.label} — certas à primeira tentativa</p>
+          <ul className="text-sm columns-2">
+            {g.rows.map((r) => (
+              <li key={r.id}>
+                {r.content}: {r.ok}/{r.total} ({r.pct}%) — <strong>{r.status}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
 
       <H>5. Estratégias eficazes</H>
       <p className="text-sm whitespace-pre-line">{report.strategies || '–'}</p>

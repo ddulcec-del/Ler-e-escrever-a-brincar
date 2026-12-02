@@ -65,7 +65,7 @@ export const StepBoxes: React.FC<{
   isDone: (index: number) => boolean;
   current?: number;
 }> = ({ total, isDone, current }) => (
-  <ol className="flex items-center gap-1.5" aria-hidden="true">
+  <ol className="flex flex-wrap items-center gap-1.5 min-w-0" aria-hidden="true">
     {Array.from({ length: total }, (_, i) => {
       const done = isDone(i);
       return (

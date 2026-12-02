@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { COMPETENCIES, MONTHLY_MODULES } from '../../data/curriculumData';
+import { LAB_STRANDS } from '../../data/lab';
 import * as db from '../../lib/db';
 import type {
   CompetencyId,
   ExerciseType,
   IndividualPlan,
+  LabStrand,
   MonthId,
   PedagogicalActivity,
   StudentProfile,
@@ -26,6 +28,7 @@ interface ExerciseListProps {
 }
 
 type Visibility = 'todos' | 'visiveis' | 'ocultos';
+type Area = 'todas' | 'mensal' | LabStrand;
 
 export const ExerciseList: React.FC<ExerciseListProps> = ({
   activities,
@@ -43,6 +46,23 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
   const [competency, setCompetency] = useState<CompetencyId | 'todas'>('todas');
   const [type, setType] = useState<ExerciseType | 'todos'>('todos');
   const [visibility, setVisibility] = useState<Visibility>('todos');
+  const [area, setArea] = useState<Area>('todas');
+  // Preview with the right answers showing (the teacher's answer key).
+  const [withAnswers, setWithAnswers] = useState(true);
+  // Laboratório exercises that ship with the app but are not in the list yet.
+  const [missingBundled, setMissingBundled] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    db.bundledActivities().then((all) => {
+      if (cancelled) return;
+      const have = new Set(activities.map((a) => a.id));
+      setMissingBundled(all.filter((a) => !have.has(a.id) && a.strand).length);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activities]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -58,13 +78,15 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
         (month === 'todos' || a.month === month) &&
         (competency === 'todas' || a.competency === competency) &&
         (type === 'todos' || a.type === type) &&
+        (area === 'todas' || (area === 'mensal' ? !a.strand : a.strand === area)) &&
         (visibility === 'todos' ||
           (visibility === 'visiveis' ? a.published !== false : a.published === false)) &&
         (!q ||
           a.title.toLowerCase().includes(q) ||
-          (a.gameTitle ?? '').toLowerCase().includes(q))
+          (a.gameTitle ?? '').toLowerCase().includes(q) ||
+          (a.topic ?? '').toLowerCase().includes(q))
     );
-  }, [activities, search, month, competency, type, visibility]);
+  }, [activities, search, month, competency, type, visibility, area]);
 
   const studentsWith = (id: string) =>
     plans
@@ -137,6 +159,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
 
   const previewModal = previewing && (
     <InteractiveActivityModal
+      key={previewing.id}
       activity={previewing}
       initialLevel={1}
       audioEnabled={audioEnabled}
@@ -145,6 +168,8 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
       onClose={() => setPreviewing(null)}
       // Preview only: nothing is recorded.
       onComplete={() => {}}
+      showAnswers={withAnswers}
+      soundEffects={false}
     />
   );
 
@@ -174,7 +199,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
     return (
       <Card
         title="Ainda não há exercícios"
-        subtitle="Comece por importar os 49 exercícios que vêm com a plataforma. Depois pode editá-los, ocultá-los, apagá-los ou criar novos."
+        subtitle="Comece por importar os exercícios que vêm com a plataforma (os da planificação mensal e os do Laboratório de Leitura e Escrita). Depois pode editá-los, ocultá-los, apagá-los ou criar novos."
       >
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn btn-pen" onClick={importOriginals} disabled={importing}>
@@ -214,7 +239,22 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
         </EditOnly>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {canEdit && missingBundled !== null && missingBundled > 0 && (
+        <div className="border-2 border-ink bg-[color-mix(in_srgb,var(--color-good)_14%,var(--color-sheet))] rounded-[3px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-ink">
+            <strong>Laboratório de Leitura e Escrita:</strong> há {missingBundled}{' '}
+            exercício(s) novos (sílabas, casos de leitura, textos, gramática e
+            ortografia) que ainda não estão na lista.
+          </p>
+          <button type="button" className="btn btn-pen btn-sm" onClick={importOriginals} disabled={importing}>
+            {importing ? 'A importar…' : `Importar ${missingBundled} exercício(s)`}
+          </button>
+        </div>
+      )}
+
+      {importMessage && <p role="status" className="font-semibold text-good">{importMessage}</p>}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <input
           className="field lg:col-span-1"
           type="search"
@@ -223,6 +263,15 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <select className="field" aria-label="Área" value={area} onChange={(e) => setArea(e.target.value as Area)}>
+          <option value="todas">Todas as áreas</option>
+          <option value="mensal">Planificação mensal</option>
+          {LAB_STRANDS.map((st) => (
+            <option key={st.id} value={st.id}>
+              Laboratório: {st.label}
+            </option>
+          ))}
+        </select>
         <select className="field" aria-label="Mês" value={month} onChange={(e) => setMonth(e.target.value as MonthId | 'todos')}>
           <option value="todos">Todos os meses</option>
           {MONTHLY_MODULES.map((m) => (
@@ -264,17 +313,38 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
         </select>
       </div>
 
+      <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+        <input
+          type="checkbox"
+          checked={withAnswers}
+          onChange={(e) => setWithAnswers(e.target.checked)}
+          className="w-4 h-4 accent-(--color-pen)"
+        />
+        Pré-visualizar com as soluções
+      </label>
+
       <ErrorText error={error} />
 
       {filtered.length === 0 && <p className="text-ink-soft">Nenhum exercício com estes filtros.</p>}
 
-      {MONTHLY_MODULES.map((m) => {
-        const list = filtered.filter((a) => a.month === m.id);
+      {[
+        // The monthly plan by month, then each area of the Laboratório.
+        ...MONTHLY_MODULES.map((m) => ({
+          id: m.id as string,
+          heading: m.name,
+          list: filtered.filter((a) => a.month === m.id && !a.strand),
+        })),
+        ...LAB_STRANDS.map((st) => ({
+          id: st.id as string,
+          heading: `Laboratório · ${st.label} (${st.schoolYear})`,
+          list: filtered.filter((a) => a.strand === st.id),
+        })),
+      ].map(({ id, heading, list }) => {
         if (list.length === 0) return null;
         return (
-          <section key={m.id} className="space-y-2">
+          <section key={id} className="space-y-2">
             <h2 className="label-print">
-              {m.name} · {list.length}
+              {heading} · {list.length}
             </h2>
             <ul className="space-y-2">
               {list.map((a) => {
@@ -298,9 +368,19 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
                         )}
                       </div>
                       <div className="text-xs text-ink-soft">
-                        {TYPE_LABELS[a.type]} ·{' '}
-                        {COMPETENCIES.find((c) => c.id === a.competency)?.shortLabel} · perguntas
-                        N1 {n1} · N2 {n2} · N3 {n3}
+                        {a.strand ? (
+                          <>
+                            {a.topic} · {MONTHLY_MODULES.find((m) => m.id === a.month)?.name} ·{' '}
+                            {COMPETENCIES.find((c) => c.id === a.competency)?.shortLabel} ·{' '}
+                            {n1 + n2 + n3} perguntas
+                          </>
+                        ) : (
+                          <>
+                            {TYPE_LABELS[a.type]} ·{' '}
+                            {COMPETENCIES.find((c) => c.id === a.competency)?.shortLabel} · perguntas
+                            N1 {n1} · N2 {n2} · N3 {n3}
+                          </>
+                        )}
                         {inPlans.length > 0 && ` · no plano de ${inPlans.join(', ')}`}
                       </div>
                     </div>
@@ -356,7 +436,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
         <span className="text-ink-soft">
           Volta a acrescentar os originais que foram apagados. Não altera os que existem.
         </span>
-        {importMessage && <span className="font-semibold text-good">{importMessage}</span>}
+
       </div>
       </EditOnly>
 

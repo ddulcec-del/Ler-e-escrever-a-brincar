@@ -94,6 +94,14 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
             hint="Mostra os botões para ouvir os textos lidos em voz alta"
           />
           <TickToggle
+            on={settings.soundEffects !== false}
+            onToggle={() =>
+              onChange({ soundEffects: settings.soundEffects === false })
+            }
+            label="Sons"
+            hint="Um som e estrelinhas quando acertas"
+          />
+          <TickToggle
             on={settings.theme === 'dark'}
             onToggle={() =>
               onChange({ theme: settings.theme === 'light' ? 'dark' : 'light' })
@@ -126,6 +134,7 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({
               className="h-9 w-[7.25rem] rounded-[2px] border-[1.6px] border-ink bg-sheet text-ink px-1.5 font-semibold"
             >
               <option value="default">Padrão</option>
+              <option value="andika">Andika</option>
               <option value="arial">Arial</option>
               <option value="verdana">Verdana</option>
               <option value="opendyslexic">OpenDyslexic</option>
