@@ -1,8 +1,10 @@
 import type {
+  ActivityMaterial,
   DifficultyLevel,
   ExerciseQuestion,
   ExerciseType,
   PedagogicalActivity,
+  QuestionKind,
 } from '../../types/pedagogical';
 
 export const TYPE_LABELS: Record<ExerciseType, string> = {
@@ -25,7 +27,24 @@ export const EDITABLE_TYPES: ExerciseType[] = [
   'word_order',
   'sequence_order',
   'matching',
+  'lesson',
 ];
+
+/** The players a question of a Laboratório unit can use. */
+export const QUESTION_KIND_LABELS: Record<QuestionKind, string> = {
+  multiple_choice: 'Escolha múltipla',
+  classify: 'Classificar (cada palavra no seu grupo)',
+  type_answer: 'Escrever a resposta (ou ditado)',
+  word_order: 'Ordenar palavras ou sílabas',
+  sequence_order: 'Ordenar acontecimentos',
+  open_answer: 'Resposta aberta (com resposta-modelo)',
+};
+export const QUESTION_KINDS = Object.keys(QUESTION_KIND_LABELS) as QuestionKind[];
+const isKind = (t: string): t is QuestionKind => t in QUESTION_KIND_LABELS;
+
+/** The player a question uses: its own kind in a lesson, else the activity type. */
+export const kindOf = (q: ExerciseQuestion, type: ExerciseType): ExerciseType | QuestionKind =>
+  type === 'lesson' ? q.kind ?? 'multiple_choice' : type;
 
 export const isEditableType = (t: ExerciseType) => EDITABLE_TYPES.includes(t);
 
@@ -35,7 +54,27 @@ export const LEVELS: DifficultyLevel[] = [1, 2, 3];
 
 const randomId = () => Math.random().toString(36).slice(2, 8);
 
+/** A new, empty question of a Laboratório unit. */
+export const newLessonQuestion = (kind: QuestionKind, section?: string): ExerciseQuestion => {
+  const base: ExerciseQuestion = { id: `q-${randomId()}`, kind, prompt: '', hint: '' };
+  if (section) base.section = section;
+  switch (kind) {
+    case 'classify':
+      return { ...base, categories: ['', ''], items: [{ text: '', category: 0 }, { text: '', category: 1 }] };
+    case 'type_answer':
+      return { ...base, acceptedAnswers: [''] };
+    case 'open_answer':
+      return { ...base, modelAnswer: '' };
+    case 'word_order':
+    case 'sequence_order':
+      return { ...base, correctOrder: ['', ''] };
+    default:
+      return { ...base, options: ['', '', ''], correctAnswer: '' };
+  }
+};
+
 export const newQuestion = (type: ExerciseType): ExerciseQuestion => {
+  if (type === 'lesson') return newLessonQuestion('multiple_choice');
   const base = { id: `q-${randomId()}`, prompt: '', hint: '' };
   switch (type) {
     case 'true_false':
@@ -101,6 +140,7 @@ export function normaliseQuestion(
   q: ExerciseQuestion,
   type: ExerciseType
 ): ExerciseQuestion {
+  if (type === 'lesson') return normaliseLessonQuestion(q);
   const base: ExerciseQuestion = {
     id: q.id || `q-${randomId()}`,
     prompt: q.prompt.trim(),
@@ -143,12 +183,155 @@ export function normaliseQuestion(
   }
 }
 
+/** A question of a Laboratório unit: the fields of its kind, trimmed. */
+function normaliseLessonQuestion(q: ExerciseQuestion): ExerciseQuestion {
+  const kind: QuestionKind = q.kind && isKind(q.kind) ? q.kind : 'multiple_choice';
+  // The common part, then what this kind needs (reusing the plain types).
+  const common = normaliseQuestion({ ...q, kind: undefined }, kind === 'open_answer' || kind === 'classify' || kind === 'type_answer' ? 'guided_reading' : kind);
+  const base: ExerciseQuestion = {
+    id: q.id || `q-${randomId()}`,
+    kind,
+    prompt: q.prompt.trim(),
+    hint: q.hint.trim(),
+  };
+  if (q.section?.trim()) base.section = q.section.trim();
+  if (q.visualEmoji?.trim()) base.visualEmoji = q.visualEmoji.trim();
+  if (q.audioText?.trim()) base.audioText = q.audioText.trim();
+  if (q.explanation?.trim()) base.explanation = q.explanation.trim();
+
+  switch (kind) {
+    case 'multiple_choice':
+      return { ...base, options: common.options, correctAnswer: common.correctAnswer };
+    case 'word_order':
+    case 'sequence_order': {
+      const out: ExerciseQuestion = {
+        ...base,
+        correctOrder: common.correctOrder,
+        // Keep the given shuffle while it still has the same pieces.
+        scrambledItems: samePieces(q.scrambledItems, common.correctOrder)
+          ? q.scrambledItems
+          : common.scrambledItems,
+      };
+      if (kind === 'word_order' && q.joinWith === '') out.joinWith = '';
+      const alts = (q.acceptedOrders ?? [])
+        .map((o) => clean(o))
+        .filter((o) => o.length > 0 && o.join(' ') !== (out.correctOrder ?? []).join(' '));
+      if (alts.length) out.acceptedOrders = alts;
+      return out;
+    }
+    case 'classify':
+      return {
+        ...base,
+        categories: clean(q.categories),
+        items: (q.items ?? [])
+          .map((it) => ({ text: it.text.trim(), category: it.category }))
+          .filter((it) => it.text),
+      };
+    case 'type_answer': {
+      const out: ExerciseQuestion = { ...base, acceptedAnswers: clean(q.acceptedAnswers) };
+      if (q.caseSensitive) out.caseSensitive = true;
+      if (q.audioOnly) out.audioOnly = true;
+      // Spaces next to the gap matter ("O " + ___ + " nadou"): not trimmed.
+      if (q.blank && (q.blank.before.trim() || q.blank.after.trim())) {
+        out.blank = { before: q.blank.before, after: q.blank.after };
+      }
+      return out;
+    }
+    case 'open_answer':
+      return q.modelAnswer?.trim() ? { ...base, modelAnswer: q.modelAnswer.trim() } : base;
+  }
+}
+
+const samePieces = (a: string[] | undefined, b: string[] | undefined) =>
+  !!a && !!b && a.length === b.length && [...a].sort().join('\u0000') === [...b].sort().join('\u0000');
+
+/** Drops empty fields of the lesson material; undefined when nothing is left. */
+export function cleanMaterial(m: ActivityMaterial | undefined): ActivityMaterial | undefined {
+  if (!m) return undefined;
+  const out: ActivityMaterial = {};
+  for (const [k, v] of Object.entries(m) as [keyof ActivityMaterial, unknown][]) {
+    if (typeof v === 'string') {
+      // Text keeps its line breaks; the rest is trimmed.
+      const t = k === 'text' ? v.replace(/^\s+|\s+$/g, '') : v.trim();
+      if (t) (out as Record<string, unknown>)[k] = t;
+    } else if (Array.isArray(v)) {
+      const list = clean(v as string[]);
+      if (list.length) (out as Record<string, unknown>)[k] = list;
+    } else if (typeof v === 'number') {
+      (out as Record<string, unknown>)[k] = v;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** True when the student has something to read before the questions. */
+export const hasStudentMaterial = (m: ActivityMaterial | undefined) =>
+  !!m &&
+  Object.keys(m).some(
+    (k) => !['teacherNote', 'colorGroup', 'badge', 'genre', 'highlightPattern', 'emoji'].includes(k)
+  );
+
+/** Problems in a lesson question; `where` names it. */
+function lessonQuestionErrors(q: ExerciseQuestion, where: string): string[] {
+  const e: string[] = [];
+  if (!q.prompt) e.push(`${where}: falta o enunciado.`);
+  switch (q.kind) {
+    case 'multiple_choice':
+      if ((q.options?.length ?? 0) < 2) e.push(`${where}: precisa de pelo menos 2 opções.`);
+      if (!q.correctAnswer || !q.options?.includes(q.correctAnswer))
+        e.push(`${where}: escolha qual é a opção certa.`);
+      if (new Set(q.options).size !== q.options?.length) e.push(`${where}: há opções repetidas.`);
+      break;
+    case 'word_order':
+    case 'sequence_order':
+      if ((q.correctOrder?.length ?? 0) < 2)
+        e.push(`${where}: precisa de pelo menos 2 elementos para ordenar.`);
+      for (const alt of q.acceptedOrders ?? []) {
+        if (!samePieces(alt, q.correctOrder))
+          e.push(`${where}: a ordem alternativa “${alt.join(' ')}” não usa as mesmas peças.`);
+      }
+      break;
+    case 'classify': {
+      const cats = q.categories ?? [];
+      if (cats.length < 2) e.push(`${where}: precisa de pelo menos 2 grupos.`);
+      if (new Set(cats).size !== cats.length) e.push(`${where}: há grupos repetidos.`);
+      if ((q.items?.length ?? 0) < 1) e.push(`${where}: acrescente palavras para classificar.`);
+      if ((q.items ?? []).some((it) => it.category < 0 || it.category >= cats.length))
+        e.push(`${where}: há palavras sem grupo escolhido.`);
+      break;
+    }
+    case 'type_answer':
+      if ((q.acceptedAnswers?.length ?? 0) < 1) e.push(`${where}: escreva a resposta certa.`);
+      if (q.audioOnly && !q.audioText)
+        e.push(`${where}: no ditado, escreva em “Texto para ouvir” o que o aluno ouve.`);
+      break;
+  }
+  return e;
+}
+
 /** Problems that would make the exercise unplayable; empty when fine. */
 export function validateActivity(a: PedagogicalActivity): string[] {
   const errors: string[] = [];
   if (!a.title.trim()) errors.push('Falta o título.');
   if (!a.simpleInstruction.trim()) errors.push('Falta a instrução para o aluno.');
   if (!isEditableType(a.type)) return errors;
+
+  if (a.type === 'lesson') {
+    // A Laboratório unit has a single level.
+    const qs = a.levels[1] ?? [];
+    if (qs.length === 0) errors.push('Acrescente pelo menos uma pergunta.');
+    qs.forEach((raw, i) =>
+      errors.push(...lessonQuestionErrors(normaliseLessonQuestion(raw), `Pergunta ${i + 1}`))
+    );
+    if (a.material?.highlightPattern) {
+      try {
+        new RegExp(a.material.highlightPattern, 'giu');
+      } catch {
+        errors.push('Material: as “letras a pintar” não são um padrão válido.');
+      }
+    }
+    return errors;
+  }
 
   for (const level of LEVELS) {
     const qs = a.levels[level];

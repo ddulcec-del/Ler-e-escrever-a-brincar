@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { COMPETENCIES, MONTHLY_MODULES } from '../../data/curriculumData';
 import * as db from '../../lib/db';
-import { answerKey } from '../lab/questions';
 import type {
   CompetencyId,
   DifficultyLevel,
@@ -11,12 +10,15 @@ import type {
   MonthId,
   PedagogicalActivity,
 } from '../../types/pedagogical';
+import { LessonPlacement, LessonQuestionsEditor, MaterialEditor } from './LessonEditor';
 import { LEVEL_NAMES } from './PlanTab';
 import { QuestionEditor } from './QuestionEditor';
 import {
   EDITABLE_TYPES,
   LEVELS,
+  QUESTION_KINDS,
   TYPE_LABELS,
+  cleanMaterial,
   isEditableType,
   makeActivityId,
   newQuestion,
@@ -60,6 +62,34 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
 
   const changeType = (type: ExerciseType) => {
     const hasContent = LEVELS.some((l) => draft.levels[l].some((q) => q.prompt.trim()));
+    if (type === 'lesson') {
+      // A Laboratório unit has one level: the questions of the three levels
+      // join, each keeping its answers when its kind exists in a lesson.
+      if (
+        hasContent &&
+        LEVELS.filter((l) => draft.levels[l].length > 0).length > 1 &&
+        !window.confirm(
+          'Uma unidade do Laboratório tem um só nível: as perguntas dos três níveis ficam juntas, por ordem. Continuar?'
+        )
+      ) {
+        return;
+      }
+      const kept = (QUESTION_KINDS as string[]).includes(draft.type);
+      setDraft((d) => ({
+        ...d,
+        type,
+        levels: {
+          1: LEVELS.flatMap((l) => d.levels[l]).map((q) =>
+            kept
+              ? { ...q, kind: d.type as ExerciseQuestion['kind'] }
+              : { ...newQuestion('lesson'), id: q.id, prompt: q.prompt, hint: q.hint }
+          ),
+          2: [],
+          3: [],
+        },
+      }));
+      return;
+    }
     if (
       hasContent &&
       !window.confirm(
@@ -88,7 +118,12 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
       pedagogicalObjective: draft.pedagogicalObjective.trim(),
       simpleInstruction: draft.simpleInstruction.trim(),
       demonstrationExample: draft.demonstrationExample.trim(),
-      levels: editable
+      topic: draft.topic?.trim() || undefined,
+      material: cleanMaterial(draft.material),
+      levels:
+        draft.type === 'lesson'
+          ? { 1: draft.levels[1].map((q) => normaliseQuestion(q, 'lesson')), 2: [], 3: [] }
+          : editable
         ? {
             1: draft.levels[1].map((q) => normaliseQuestion(q, draft.type)),
             2: draft.levels[2].map((q) => normaliseQuestion(q, draft.type)),
@@ -212,7 +247,14 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
             onChange={(e) => set('pedagogicalObjective', e.target.value)}
           />
         </Field>
-        <Field label="Exemplo / demonstração" hint="Mostrado ao aluno antes de começar.">
+        <Field
+          label="Exemplo / demonstração"
+          hint={
+            draft.type === 'lesson'
+              ? 'Nas unidades com material, o aluno vê o material em vez do exemplo.'
+              : 'Mostrado ao aluno antes de começar.'
+          }
+        >
           <textarea
             className="field"
             rows={2}
@@ -231,8 +273,25 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
         </label>
       </Card>
 
-      {editable ? (
-        LEVELS.map((level) => {
+      {draft.type === 'lesson' ? (
+        <>
+          <LessonPlacement draft={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
+          <MaterialEditor
+            material={draft.material}
+            strand={draft.strand}
+            onChange={(material) => set('material', material)}
+          />
+          <LessonQuestionsEditor
+            questions={draft.levels[1]}
+            onChange={(qs) => setQuestions(1, qs)}
+          />
+        </>
+      ) : editable ? (
+        <>
+        {draft.strand && (
+          <LessonPlacement draft={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
+        )}
+        {LEVELS.map((level) => {
           const qs = draft.levels[level];
           return (
             <Card
@@ -268,28 +327,15 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
               </button>
             </Card>
           );
-        })
+        })}
+        </>
       ) : (
         <Card title="Perguntas">
           <p className="text-sm text-ink-soft">
-            {draft.type === 'lesson'
-              ? 'Esta é uma unidade do Laboratório de Leitura e Escrita'
-              : `Este exercício é de ${TYPE_LABELS[draft.type].toLowerCase()}`}
-            : as perguntas mantêm-se como estão. Pode alterar os dados gerais, a
-            visibilidade, ou pré-visualizar (com as soluções).
+            Este exercício é de {TYPE_LABELS[draft.type].toLowerCase()}: as
+            perguntas mantêm-se como estão. Pode alterar os dados gerais, a
+            visibilidade, ou pré-visualizar.
           </p>
-          {draft.type === 'lesson' && (
-            <ol className="text-sm space-y-1.5 list-decimal pl-5">
-              {LEVELS.flatMap((l) => draft.levels[l]).map((q) => (
-                <li key={q.id}>
-                  {q.section && <span className="label-print mr-1.5">{q.section}</span>}
-                  {q.prompt}
-                  <span className="text-ink-soft"> — {answerKey(q, q.kind ?? 'multiple_choice')}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {draft.type !== 'lesson' && (
           <ul className="text-sm list-disc pl-5">
             {LEVELS.map((l) => (
               <li key={l}>
@@ -298,7 +344,6 @@ export const ExerciseEditor: React.FC<ExerciseEditorProps> = ({
               </li>
             ))}
           </ul>
-          )}
         </Card>
       )}
 

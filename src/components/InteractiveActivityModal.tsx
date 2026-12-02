@@ -23,6 +23,7 @@ import {
 import { isSpeechSupported, speakPt, stopSpeaking } from '../utils/speech';
 import { celebrate, shake } from '../utils/effects';
 import { LessonMaterial } from './lab/LessonMaterial';
+import { hasStudentMaterial, kindOf as questionKind } from './teacher/exerciseTypes';
 import {
   ClassifyQuestion,
   OpenAnswerQuestion,
@@ -96,7 +97,8 @@ export const InteractiveActivityModal: React.FC<
     () => (activity.levels[level] ?? []).filter((q) => canHear || !q.audioOnly),
     [activity.levels, level, canHear]
   );
-  const kindOf = (q: ExerciseQuestion) => q.kind ?? activity.type;
+  const kindOf = (q: ExerciseQuestion) => questionKind(q, activity.type);
+  const showMaterial = hasStudentMaterial(activity.material);
   /** Open answers are not marked, so they don't count for points or stars. */
   const isMarked = (q: ExerciseQuestion) => kindOf(q) !== 'open_answer';
 
@@ -714,7 +716,7 @@ export const InteractiveActivityModal: React.FC<
                     </p>
                   )}
 
-                  {level === 1 && !activity.material && (
+                  {level === 1 && !showMaterial && (
                     <div className="flex items-start gap-3 bg-pencil/25 border border-dashed border-ink/50 rounded-[3px] px-4 py-3">
                       <Doodle
                         name="spark"
@@ -730,7 +732,7 @@ export const InteractiveActivityModal: React.FC<
                   )}
                 </section>
 
-                {activity.material && (
+                {showMaterial && activity.material && (
                   <LessonMaterial
                     key={round}
                     material={activity.material}

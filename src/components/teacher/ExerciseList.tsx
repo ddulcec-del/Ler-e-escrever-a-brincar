@@ -14,7 +14,7 @@ import type {
 } from '../../types/pedagogical';
 import { InteractiveActivityModal } from '../InteractiveActivityModal';
 import { ExerciseEditor } from './ExerciseEditor';
-import { TYPE_LABELS, newActivity, questionCount } from './exerciseTypes';
+import { TYPE_LABELS, newActivity, newLessonQuestion, questionCount } from './exerciseTypes';
 import { EditOnly, useCanEdit } from './access';
 import { Card, ErrorText, errorMessage } from './ui';
 
@@ -29,6 +29,14 @@ interface ExerciseListProps {
 
 type Visibility = 'todos' | 'visiveis' | 'ocultos';
 type Area = 'todas' | 'mensal' | LabStrand;
+
+const STRAND_DEFAULTS: Record<LabStrand, Pick<PedagogicalActivity, 'competency' | 'month'>> = {
+  silabas: { competency: 'consciencia_fonologica', month: 'janeiro' },
+  leitura: { competency: 'precisao_leitora', month: 'janeiro' },
+  historias: { competency: 'compreensao_textos', month: 'marco' },
+  gramatica: { competency: 'gramatica', month: 'marco' },
+  ortografia: { competency: 'ortografia', month: 'abril' },
+};
 
 export const ExerciseList: React.FC<ExerciseListProps> = ({
   activities,
@@ -70,6 +78,22 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
 
   const nextSortOrder =
     activities.reduce((m, a) => Math.max(m, a.sortOrder ?? 0), 0) + 10;
+
+  /** A new exercise; with a Laboratório area chosen, a unit of that area. */
+  const blankExercise = () => {
+    const base = newActivity(nextSortOrder);
+    const st = LAB_STRANDS.find((s) => s.id === area);
+    if (!st) return base;
+    return {
+      ...base,
+      type: 'lesson' as const,
+      strand: st.id,
+      schoolYear: st.schoolYear,
+      // The same competência and month as the area's original units.
+      ...STRAND_DEFAULTS[st.id],
+      levels: { 1: [newLessonQuestion('multiple_choice')], 2: [], 3: [] },
+    };
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -208,7 +232,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
           <button
             type="button"
             className="btn btn-paper"
-            onClick={() => setEditing(newActivity(nextSortOrder))}
+            onClick={() => setEditing(blankExercise())}
           >
             Criar um exercício novo
           </button>
@@ -231,7 +255,7 @@ export const ExerciseList: React.FC<ExerciseListProps> = ({
           <button
             type="button"
             className="btn btn-pen btn-sm"
-            onClick={() => setEditing(newActivity(nextSortOrder))}
+            onClick={() => setEditing(blankExercise())}
           >
             <Plus className="w-4 h-4" />
             Novo exercício

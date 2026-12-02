@@ -128,7 +128,7 @@ export const QuestionEditor: React.FC<QuestionEditorProps> = ({
   );
 };
 
-const ChoiceOptions: React.FC<{
+export const ChoiceOptions: React.FC<{
   q: ExerciseQuestion;
   onChange: (q: ExerciseQuestion) => void;
 }> = ({ q, onChange }) => {

@@ -33,8 +33,12 @@ Paço de Arcos.
     para copiar —, relatório para imprimir)
   - Repor o progresso (apaga resultados, pontos e medalhas)
 - **Exercícios**: criar, editar, duplicar, ocultar, apagar e pré-visualizar (com as soluções);
-  filtrar por área (planificação mensal ou Laboratório). As perguntas das unidades do
-  Laboratório não se editam no editor (como as de leitura e escrita guiadas)
+  filtrar por área (planificação mensal ou Laboratório). As unidades do Laboratório
+  editam-se por inteiro: área, conteúdo e ano, o material que o aluno lê primeiro
+  (regra, palavra-chave, sílabas, palavras, frases, texto, letras a pintar, nota para
+  a professora) e as perguntas, cada uma com o seu tipo (escolha múltipla, classificar,
+  escrever/ditado, ordenar palavras ou sílabas, ordenar acontecimentos, resposta
+  aberta). Com uma área escolhida no filtro, *Novo exercício* cria uma unidade dessa área
 
 Os dados ficam numa base de dados [Supabase](https://supabase.com), iguais em
 qualquer dispositivo. No navegador só ficam as preferências de acessibilidade e
